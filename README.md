@@ -68,4 +68,4 @@ O site é totalmente estático (sem servidor nem Functions) e roda no plano grat
 - Node.js: >= 18
 - Variáveis de ambiente em runtime: nenhuma
 
-Conectando o repositório `storopoli/fastfood-bench` (branch `main`) diretamente no painel do Cloudflare Pages, não é preciso criar token manual. Para publicar por CLI (`npx wrangler pages deploy dist --project-name fastfood-bench`) ou GitHub Actions, são necessários `CLOUDFLARE_API_TOKEN` (com permissão `Cloudflare Pages: Edit`) e `CLOUDFLARE_ACCOUNT_ID`.
+O deploy automático roda via GitHub Actions em [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) a cada push na `main` (e pode ser acionado manualmente), usando o secret `CLOUDFLARE_API_TOKEN` e a variável/secret `CLOUDFLARE_ACCOUNT_ID` para publicar `dist/` no projeto `fastfood-bench` e vincular `protein.storopoli.com`.
