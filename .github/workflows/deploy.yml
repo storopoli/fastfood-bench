@@ -9,28 +9,26 @@ on:
       - main
   workflow_dispatch:
 
-permissions:
-  contents: read
-  deployments: write
+# Deny-by-default permissions; each job grants only what it needs.
+permissions: {}
 
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
-env:
-  CF_PROJECT_NAME: fastfood-bench
-  CF_CUSTOM_DOMAIN: protein.storopoli.com
-  CF_ZONE_NAME: storopoli.com
-
 jobs:
-  build-and-deploy:
+  verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
 
@@ -40,140 +38,30 @@ jobs:
       - name: Run tests
         run: npm test
 
-      - name: Ensure Cloudflare Pages project exists
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          node --input-type=module <<'EOF'
-          const token = process.env.CLOUDFLARE_API_TOKEN;
-          const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-          const project = process.env.CF_PROJECT_NAME;
+  deploy:
+    needs: verify
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-          if (!token) throw new Error("Missing CLOUDFLARE_API_TOKEN secret");
-          if (!accountId) throw new Error("Missing CLOUDFLARE_ACCOUNT_ID variable/secret");
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
 
-          const headers = {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          };
-          const base = `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects`;
-
-          const getRes = await fetch(`${base}/${project}`, { headers });
-          if (getRes.status === 200) {
-            console.log(`Cloudflare Pages project "${project}" already exists.`);
-            process.exit(0);
-          }
-          if (getRes.status !== 404) {
-            const text = await getRes.text();
-            throw new Error(`Failed to check Pages project (${getRes.status}): ${text}`);
-          }
-
-          const createRes = await fetch(base, {
-            method: "POST",
-            headers,
-            body: JSON.stringify({ name: project, production_branch: "main" }),
-          });
-          const createBody = await createRes.json();
-          if (!createRes.ok || !createBody.success) {
-            throw new Error(`Failed to create Pages project (${createRes.status}): ${JSON.stringify(createBody)}`);
-          }
-          console.log(`Created Cloudflare Pages project "${project}" (production_branch=main).`);
-          EOF
+      - name: Build static site
+        run: npm run build
 
       - name: Deploy to Cloudflare Pages
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        uses: cloudflare/wrangler-action@v3
+        uses: cloudflare/wrangler-action@9acf94ace14e7dc412b076f2c5c20b8ce93c79cd # v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
           command: pages deploy dist --project-name=fastfood-bench --branch=main
-
-      - name: Ensure custom domain and DNS record
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID || secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          node --input-type=module <<'EOF'
-          const token = process.env.CLOUDFLARE_API_TOKEN;
-          const accountId = process.env.CLOUDFLARE_ACCOUNT_ID;
-          const project = process.env.CF_PROJECT_NAME;
-          const domain = process.env.CF_CUSTOM_DOMAIN;
-          const zoneName = process.env.CF_ZONE_NAME;
-          const pagesTarget = `${project}.pages.dev`;
-
-          const headers = {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          };
-
-          // 1. Bind custom domain to Cloudflare Pages project
-          const domainsUrl = `https://api.cloudflare.com/client/v4/accounts/${accountId}/pages/projects/${project}/domains`;
-          const checkDom = await fetch(`${domainsUrl}/${domain}`, { headers });
-          if (checkDom.status === 200) {
-            const d = await checkDom.json();
-            console.log(`Custom domain ${domain} already attached (status: ${d.result?.status ?? "unknown"}).`);
-          } else if (checkDom.status === 404) {
-            const addDom = await fetch(domainsUrl, {
-              method: "POST",
-              headers,
-              body: JSON.stringify({ name: domain }),
-            });
-            const addBody = await addDom.json();
-            if (!addDom.ok || !addBody.success) {
-              console.log(`::warning::Could not attach custom domain ${domain}: ${JSON.stringify(addBody.errors ?? addBody)}`);
-            } else {
-              console.log(`Attached custom domain ${domain} to Pages project ${project}.`);
-            }
-          } else {
-            const txt = await checkDom.text();
-            console.log(`::warning::Could not check custom domain ${domain} (${checkDom.status}): ${txt}`);
-          }
-
-          // 2. Ensure CNAME record exists in Cloudflare DNS if token has Zone/DNS permissions
-          const zoneRes = await fetch(`https://api.cloudflare.com/client/v4/zones?name=${encodeURIComponent(zoneName)}`, { headers });
-          const zoneBody = await zoneRes.json().catch(() => null);
-          if (!zoneRes.ok || !zoneBody?.success || !zoneBody.result?.length) {
-            console.log(
-              `::notice::DNS record not managed automatically (token lacks Zone/DNS scope for ${zoneName}). ` +
-              `Ensure CNAME ${domain} -> ${pagesTarget} (proxied) exists in Cloudflare DNS.`
-            );
-            process.exit(0);
-          }
-
-          const zoneId = zoneBody.result[0].id;
-          const recUrl = `https://api.cloudflare.com/client/v4/zones/${zoneId}/dns_records`;
-          const listRes = await fetch(`${recUrl}?name=${encodeURIComponent(domain)}`, { headers });
-          const listBody = await listRes.json().catch(() => null);
-          if (!listRes.ok || !listBody?.success) {
-            console.log(`::notice::Could not read DNS records for ${domain}. Ensure CNAME -> ${pagesTarget} exists.`);
-            process.exit(0);
-          }
-
-          const existing = listBody.result ?? [];
-          if (existing.length > 0) {
-            const summary = existing.map((r) => `${r.type} -> ${r.content} (proxied=${r.proxied})`).join(", ");
-            console.log(`DNS record for ${domain} already exists: ${summary}`);
-            process.exit(0);
-          }
-
-          const createDns = await fetch(recUrl, {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              type: "CNAME",
-              name: domain,
-              content: pagesTarget,
-              proxied: true,
-              ttl: 1,
-            }),
-          });
-          const createDnsBody = await createDns.json().catch(() => null);
-          if (!createDns.ok || !createDnsBody?.success) {
-            console.log(`::notice::Could not create DNS CNAME for ${domain}: ${JSON.stringify(createDnsBody?.errors ?? createDnsBody)}`);
-            process.exit(0);
-          }
-          console.log(`Created proxied CNAME ${domain} -> ${pagesTarget}.`);
-          EOF
