@@ -971,7 +971,7 @@ def parse_bobs_ocr(ocr_json_path: Path) -> list[dict[str, Any]]:
                 .replace("ó", "o")
             )
             low_ns = low.replace(" ", "")
-            if re.search(r"porc[a-z]*:", low) and porcao_line is None:
+            if re.search(r"porc[^:\s]{1,5}\s*:", low) and "embalagem" not in low_ns and porcao_line is None:
                 porcao_line = joined
             if "%vd" in low_ns and ("100" in low_ns or len(clean_r) >= 2) and col_headers is None:
                 col_headers = clean_r
@@ -1019,11 +1019,11 @@ def parse_bobs_ocr(ocr_json_path: Path) -> list[dict[str, Any]]:
 
         note = None
         if porcao_line:
-            m_u = re.search(r"\(([^)]+)\)", porcao_line)
+            m_u = re.search(r"[\(（]([^\)）]+)[\)）]", porcao_line)
             if m_u:
                 u = m_u.group(1).strip()
                 u = re.sub(r"(\d)(unidade|copo|da)", r"\1 \2", u, flags=re.I)
-                u = re.sub(r"porc[aã]o", "porção", u, flags=re.I)
+                u = re.sub(r"porc[aãä]o", "porção", u, flags=re.I)
                 if len(data_cols) == 1 and serving == "100 g":
                     note = f"Valores oficiais por 100 g ({u})"
                 else:

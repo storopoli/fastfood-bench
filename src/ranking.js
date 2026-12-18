@@ -47,8 +47,31 @@ export const BUN_ESTIMATE_REFS = {
 };
 
 /**
- * Return the reference bun deduction for an eligible whole-unit sandwich, or null.
- * Per-100g labels (Bob's, Habib's Beirutes, etc.) and non-sandwiches are never adjusted.
+ * Parse an ANVISA unit fraction from a per-100 g item note (e.g. "3/7 unidade").
+ * Returns { num, den, multiplier, wholeGrams } or null.
+ */
+export function parseUnitFraction(note) {
+  if (!note || typeof note !== "string") return null;
+  const m = note.match(/(\d+)\s*\/\s*(\d+)\s*unidade/i);
+  if (!m) return null;
+  const num = Number(m[1]);
+  const den = Number(m[2]);
+  if (!Number.isFinite(num) || !Number.isFinite(den) || num <= 0 || den <= 0) return null;
+  const multiplier = den / num;
+  return {
+    num,
+    den,
+    label: `${num}/${den} unidade`,
+    multiplier,
+    wholeGrams: Math.round(100 * multiplier),
+  };
+}
+
+/**
+ * Return the reference bun deduction for an eligible sandwich, or null.
+ * - Whole-unit burgers (McDonald's, Burger King, Giraffas, Habib's Genius): TBCA 50 g bun.
+ * - Bob's Sanduíches (per 100 g with ANVISA unit fraction): extrapolate 1 whole unit, then deduct TBCA 50 g bun.
+ * - Subway assembled subs: official Subway Brazil Pão Italiano Branco (15 cm or 30 cm).
  */
 export function getBunDeduction(item) {
   if (!item || item.category !== "principal") return null;
@@ -56,6 +79,16 @@ export function getBunDeduction(item) {
   const sec = normalizeText(item.section);
   const name = normalizeText(item.name);
   const serving = normalizeText(item.serving);
+
+  if (ch === "bobs") {
+    if (sec === "sanduiches" && (serving.startsWith("100 g") || serving.startsWith("100g"))) {
+      const frac = parseUnitFraction(item.note);
+      if (frac && frac.wholeGrams > 80) {
+        return { ...BUN_ESTIMATE_REFS.burger, unitFraction: frac };
+      }
+    }
+    return null;
+  }
 
   if (serving.startsWith("100 g") || serving.startsWith("100g")) {
     return null;
@@ -127,15 +160,23 @@ export function getBunDeduction(item) {
 export function applyBunlessEstimate(item) {
   const spec = getBunDeduction(item);
   if (!spec) return item;
-  const newCalories = Math.round((Number(item.calories) - spec.calories) * 10) / 10;
-  const newProtein = Math.round((Number(item.protein_g) - spec.protein_g) * 10) / 10;
+  const mult = spec.unitFraction ? spec.unitFraction.multiplier : 1;
+  const baseCalories = Number(item.calories) * mult;
+  const baseProtein = Number(item.protein_g) * mult;
+  const newCalories = Math.round((baseCalories - spec.calories) * 10) / 10;
+  const newProtein = Math.round((baseProtein - spec.protein_g) * 10) / 10;
   if (!Number.isFinite(newCalories) || newCalories <= 0 || !Number.isFinite(newProtein) || newProtein < 0) {
     return item;
   }
+  const adjustedServing = spec.unitFraction
+    ? `~${Math.max(1, spec.unitFraction.wholeGrams - 50)} g (1 un.)`
+    : item.serving;
   return {
     ...item,
+    serving: adjustedServing,
     calories: newCalories,
     protein_g: newProtein,
+    official_serving: item.serving,
     official_calories: item.calories,
     official_protein_g: item.protein_g,
     is_bunless_estimate: true,

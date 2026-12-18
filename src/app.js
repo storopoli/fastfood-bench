@@ -381,7 +381,9 @@ function renderTable(ranked) {
       const isEst = Boolean(item.is_bunless_estimate);
       const estPrefix = isEst ? "~" : "";
       const estTitle = isEst
-        ? `Estimativa sem pão: -${formatKcal(item.bun_deduction.calories)} kcal e -${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)}.`
+        ? item.bun_deduction.unitFraction
+          ? `Estimativa sem pão: extrapolado de 100 g (${item.bun_deduction.unitFraction.label}, ~${item.bun_deduction.unitFraction.wholeGrams} g/un.) menos ${formatKcal(item.bun_deduction.calories)} kcal e ${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)} / ${item.official_serving}.`
+          : `Estimativa sem pão: -${formatKcal(item.bun_deduction.calories)} kcal e -${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)}.`
         : "";
 
       return `

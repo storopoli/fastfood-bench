@@ -733,7 +733,7 @@
       "name": "Tiras de Frango",
       "category": "acompanhamento",
       "section": "Acompanhamentos",
-      "serving": "130 g",
+      "serving": "130 g (11/3 unidade)",
       "calories": 226,
       "protein_g": 21,
       "carbs_g": 20,
@@ -1764,7 +1764,7 @@
       "fat_g": 14,
       "sodium_mg": null,
       "protein_per_100_kcal": 5.98,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/37/d6/37d66814-7c95-4d50-b6e8-5bd66e402ceb/009-imagens-site-cheddar-australiano-picanha-e-costela-250x230px.png__800x400_subsampling-2.png"
     },
     {
@@ -1780,7 +1780,7 @@
       "fat_g": 19,
       "sodium_mg": 632,
       "protein_per_100_kcal": 5.97,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/ca/63/ca631887-fecc-4bbd-9b55-dd9bf6007c54/009-imagens-site-double-cheese-picanha-e-costela-double-cheese-picanha-e-costela-250x230px.png__800x400_subsampling-2.png"
     },
     {
@@ -2436,7 +2436,7 @@
       "fat_g": 16,
       "sodium_mg": null,
       "protein_per_100_kcal": 5.3,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (3/5 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/0a/7c/0a7ce4ce-fd5e-4aa5-8483-49dcc7b1efdf/036_bobs_altualizacao_cardapio_site_610x400__doublecheese.png__800x400_subsampling-2.png"
     },
     {
@@ -2564,7 +2564,7 @@
       "fat_g": 17,
       "sodium_mg": 523,
       "protein_per_100_kcal": 5.1,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (2/7 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/a5/62/a562c24b-26ac-4948-802e-f2167f39c082/008-imagens-site-big-bob-picanha-costela-500x400px.png__800x400_subsampling-2.png"
     },
     {
@@ -3220,7 +3220,7 @@
       "fat_g": 8.4,
       "sodium_mg": 534,
       "protein_per_100_kcal": 4.65,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (2/3 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/f9/3e/f93e3c18-7fde-4989-902f-a437593cd33b/001-imagem-aa-chicken-file-jr-740x400px.png__800x400_subsampling-2.png"
     },
     {
@@ -3460,7 +3460,7 @@
       "fat_g": 12,
       "sodium_mg": 595,
       "protein_per_100_kcal": 4.37,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (3/7 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/fc/df/fcdf95c6-522e-4e04-b2ae-e25db0fa0876/cards_crispy-bacon_x400.png__800x400_subsampling-2.png"
     },
     {
@@ -3540,7 +3540,7 @@
       "fat_g": 15,
       "sodium_mg": 343,
       "protein_per_100_kcal": 4.26,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (3/7 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/f3/8a/f38a07bd-dac6-4dd1-bfc4-043ac37c408a/028_bobs_festival_big_bob_site_big_bob_610x400.png__800x400_subsampling-2.png"
     },
     {
@@ -3636,7 +3636,7 @@
       "fat_g": 20,
       "sodium_mg": 506,
       "protein_per_100_kcal": 4.14,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/26/01/260135c2-b4db-4ea9-a6ea-1e69f195dd21/058_bobs_sabores_de_responsa_pecas_digital_imagem_produto_610x400_bobs_bacon.png__800x400_subsampling-2.png"
     },
     {
@@ -3860,7 +3860,7 @@
       "fat_g": 9.9,
       "sodium_mg": 526,
       "protein_per_100_kcal": 3.99,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (2/3 unidade)",
       "image_url": "https://bobs.com.br/media/filer_public_thumbnails/filer_public/e5/3a/e53a3bfa-77b7-40e3-b0cc-de552976e208/cards_chicken-crispy_x400.png__800x400_subsampling-2.png"
     },
     {
@@ -7581,7 +7581,7 @@
       "name": "Sundae Chocolate",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "60 g",
+      "serving": "60 g (2/5 unidade)",
       "calories": 136,
       "protein_g": 2.2,
       "carbs_g": 22,
@@ -7597,7 +7597,7 @@
       "name": "Colherudo Shake Choco Nuts",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "60 g",
+      "serving": "60 g (2/9 unidade)",
       "calories": 143,
       "protein_g": 2.3,
       "carbs_g": 21,
@@ -8253,7 +8253,7 @@
       "name": "Sundae Morango",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "60 g",
+      "serving": "60 g (2/5 unidade)",
       "calories": 111,
       "protein_g": 1.6,
       "carbs_g": 18,
@@ -9037,7 +9037,7 @@
       "name": "Shake Duplo Chocolate",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "60 g",
+      "serving": "60 g (1/4 unidade)",
       "calories": 112,
       "protein_g": 1.4,
       "carbs_g": 20,
@@ -9229,7 +9229,7 @@
       "name": "Big Cascão Ovomaltine",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "60 g",
+      "serving": "60 g (4/9 unidade)",
       "calories": 140,
       "protein_g": 1.7,
       "carbs_g": 27,
@@ -11485,7 +11485,7 @@
       "name": "Mocaccino",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml",
+      "serving": "200 ml (1 1/9 daporção)",
       "calories": 26,
       "protein_g": 0,
       "carbs_g": 4.8,

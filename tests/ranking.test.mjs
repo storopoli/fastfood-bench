@@ -171,20 +171,28 @@ test("bunless estimate adjusts eligible whole sandwiches without mutating menu.j
   assert.equal(rawBigMac.calories, 524);
   assert.equal(rawBigMac.protein_g, 26);
 
-  // Bob's per-100g sandwiches and Subway salad are never modified
+  // Bob's sandwiches extrapolate from ANVISA unit fraction (e.g. Big Bob: 100 g = 3/7 un -> ~233 g) then deduct TBCA 50 g bun
   const bobsBigBob = ranked.find((i) => i.chain === "bobs" && i.name === "Big Bob");
-  assert.ok(bobsBigBob && !bobsBigBob.is_bunless_estimate);
+  assert.ok(bobsBigBob && bobsBigBob.is_bunless_estimate);
+  assert.equal(bobsBigBob.official_calories, 258);
+  assert.equal(bobsBigBob.calories, 457);
+  assert.equal(bobsBigBob.protein_g, 20.9);
+  assert.equal(bobsBigBob.serving, "~183 g (1 un.)");
+
+  // Non-sandwiches (Subway salad, Habib's Beirute per 100 g) are never modified
   const subSalad = ranked.find((i) => i.chain === "subway" && i.name === "Salada de Frango Desfiado");
   assert.ok(subSalad && !subSalad.is_bunless_estimate);
+  const habibsBeirute = ranked.find((i) => i.chain === "habibs" && i.name === "Beirute Super Burger");
+  assert.ok(habibsBeirute && !habibsBeirute.is_bunless_estimate);
 
-  // Sanity: every estimated item has positive calories and non-negative protein
+  // Sanity: every estimated item has positive calories and non-negative protein (93 + 20 Bob's = 113)
   const estItems = ranked.filter((i) => i.is_bunless_estimate);
-  assert.equal(estItems.length, 93);
+  assert.equal(estItems.length, 113);
   for (const item of estItems) {
     assert.ok(item.calories > 0 && item.protein_g >= 0);
   }
-  assert.equal(getBunDeduction(bobsBigBob), null);
-  assert.equal(applyBunlessEstimate(bobsBigBob), bobsBigBob);
+  assert.equal(getBunDeduction(subSalad), null);
+  assert.equal(applyBunlessEstimate(subSalad), subSalad);
 
   // sanitizeState preserves bunlessEstimate boolean
   assert.equal(sanitizeState({ bunlessEstimate: true }, dataset.chains).bunlessEstimate, true);
