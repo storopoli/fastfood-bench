@@ -2,7 +2,7 @@
 
 # fastfood-bench
 
-Site estático em português do Brasil que ordena itens de redes de fast food em São Paulo por gramas de proteína a cada 100 kcal, inspirado no [TacoBench](https://tacobench.vercel.app/).
+Site estático em português do Brasil que ordena itens de redes de fast food em São Paulo por gramas de proteína a cada 100 kcal.
 
 Os valores vêm das tabelas nutricionais oficiais brasileiras de cada rede e ficam no arquivo estático [`public/data/menu.json`](public/data/menu.json). A página busca esse JSON e calcula todo o ranking no navegador.
 

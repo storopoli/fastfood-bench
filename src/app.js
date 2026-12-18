@@ -22,15 +22,13 @@ let state = null;
 let visibleLimit = PAGE_SIZE;
 
 const els = {
-  promoSummary: document.getElementById("promo-summary"),
+  datasetMeta: document.getElementById("dataset-meta"),
   heroRank: document.getElementById("hero-rank"),
   heroChain: document.getElementById("hero-chain"),
   heroName: document.getElementById("hero-name"),
   heroMeta: document.getElementById("hero-meta"),
   heroRatio: document.getElementById("hero-ratio"),
   heroBar: document.getElementById("hero-bar"),
-  heroShare: document.getElementById("hero-share"),
-  heroNote: document.getElementById("hero-note"),
   chainGrid: document.getElementById("chain-grid"),
   blockedBanner: document.getElementById("blocked-banner"),
   blockedBannerText: document.getElementById("blocked-banner-text"),
@@ -53,7 +51,6 @@ const els = {
   btnEmptyRecover: document.getElementById("btn-empty-recover"),
   btnCopyCurl: document.getElementById("btn-copy-curl"),
   curlSnippet: document.getElementById("curl-snippet"),
-  apiStats: document.getElementById("api-stats"),
   sourcesGrid: document.getElementById("sources-grid"),
   themeToggle: document.getElementById("theme-toggle"),
 };
@@ -143,6 +140,40 @@ function renderChainBadge(chainId) {
   return `<span class="chain-badge" style="--chain-color:${escapeHtml(c.color)}"><span class="chain-badge-dot"></span>${escapeHtml(c.name)}</span>`;
 }
 
+function compactItemNote(note) {
+  if (!note) return "";
+  if (note.startsWith("Valores oficiais por ")) return "";
+  if (note === "Apenas a proteína (sem acompanhamentos)") return "Só a proteína";
+  if (note === "Apenas a proteína da salada") return "Só a proteína";
+  if (note === "Giraprato · apenas a proteína") return "Só a proteína";
+  if (note === "Sanduíche calculado sem molho") return "Sem molho";
+  if (note === "Produto sazonal") return "Sazonal";
+  if (note === "Adicional individual") return "";
+  if (note.includes("(Monte seu Sub)")) return "Monte seu Sub";
+  if (note.includes("Méqui 1000")) return "Méqui 1000";
+  if (note.length > 42) return `${note.slice(0, 39)}...`;
+  return note;
+}
+
+function shortSourceDate(sourceDate) {
+  if (!sourceDate) return "-";
+  const isoDay = sourceDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (isoDay) return `${isoDay[3]}/${isoDay[2]}/${isoDay[1]}`;
+  const isoMonth = sourceDate.match(/^(\d{4})-(\d{2})/);
+  if (isoMonth) return `${isoMonth[2]}/${isoMonth[1]}`;
+  return sourceDate;
+}
+
+function shortSourceHost(url) {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.replace(/^www\./, "");
+    return u.pathname.toLowerCase().endsWith(".pdf") ? `${host} (PDF)` : host;
+  } catch {
+    return url;
+  }
+}
+
 function populateSelects() {
   els.sortSelect.innerHTML = SORT_OPTIONS.map(
     (opt) => `<option value="${escapeHtml(opt.id)}">${escapeHtml(opt.label)}</option>`
@@ -166,13 +197,17 @@ function syncControlsFromState() {
 
 function renderChains() {
   const selected = new Set(state.selectedChains);
+  const hasBlocked = dataset.chains.some((c) => c.item_count === 0);
+  if (els.btnSelectAvailable) {
+    els.btnSelectAvailable.hidden = !hasBlocked;
+  }
 
   els.chainGrid.innerHTML = dataset.chains
     .map((c) => {
       const isSelected = selected.has(c.id);
       const isBlocked = c.item_count === 0;
       const metaText = isBlocked
-        ? "0 itens · bloqueado"
+        ? "0 itens · WAF"
         : `${c.item_count} ${c.item_count === 1 ? "item" : "itens"}`;
 
       return `
@@ -194,13 +229,10 @@ function renderChains() {
     })
     .join("");
 
-  // Show notice when selected chains include any chain with 0 verified items
   const blockedSelected = dataset.chains.filter((c) => selected.has(c.id) && c.item_count === 0);
   if (blockedSelected.length > 0) {
     const names = blockedSelected.map((c) => c.name).join(" e ");
-    els.blockedBannerText.textContent = `${names} ${
-      blockedSelected.length > 1 ? "estão marcados, mas ainda estão" : "está marcado, mas ainda está"
-    } sem itens porque o site oficial bloqueou a coleta (WAF). `;
+    els.blockedBannerText.textContent = `${names}: sem dados disponíveis (WAF). `;
     els.blockedBanner.hidden = false;
   } else {
     els.blockedBanner.hidden = true;
@@ -230,41 +262,29 @@ function updateCategoryCounts() {
 }
 
 function renderSpotlight(ranked) {
-  // Always highlight the best protein/100 kcal item within current selection
   const best = ranked.find((item) => item.protein_per_100_kcal !== null);
   if (!best) {
-    els.heroRank.textContent = "Nenhum item nos filtros atuais";
+    els.heroRank.textContent = "Sem itens";
     els.heroChain.innerHTML = "";
-    els.heroName.textContent = "Marque ao menos uma rede com dados";
-    els.heroMeta.textContent = "Ative uma das redes com cardápio carregado abaixo.";
+    els.heroName.textContent = "Selecione uma rede";
+    els.heroMeta.textContent = "";
     els.heroRatio.textContent = "-";
     els.heroBar.style.width = "0%";
-    els.heroShare.textContent = "";
-    els.heroNote.hidden = true;
     return;
   }
 
-  // If sorted differently, show true #1 by protein/100kcal in spotlight
   const byRatio = [...ranked]
     .filter((i) => i.protein_per_100_kcal !== null)
     .sort((a, b) => b.protein_per_100_kcal - a.protein_per_100_kcal || b.protein_g - a.protein_g);
   const top = byRatio[0];
   const barPct = Math.min(100, Math.round((top.protein_per_100_kcal / 25) * 100));
 
-  els.heroRank.textContent = `Nº 1 de ${ranked.length} ${ranked.length === 1 ? "item filtrado" : "itens filtrados"}`;
+  els.heroRank.textContent = `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
   els.heroName.textContent = top.name;
-  els.heroMeta.textContent = `${top.serving} · ${formatKcal(top.calories)} kcal · ${formatGrams(top.protein_g)} de proteína`;
   els.heroRatio.textContent = formatRatio(top.protein_per_100_kcal);
   els.heroBar.style.width = `${barPct}%`;
-  els.heroShare.textContent = `≈ ${top.protein_cal_share}% das calorias vêm de proteína (teto teórico: 25 g / 100 kcal)`;
-
-  if (top.note) {
-    els.heroNote.textContent = `Obs.: ${top.note}`;
-    els.heroNote.hidden = false;
-  } else {
-    els.heroNote.hidden = true;
-  }
+  els.heroMeta.textContent = `${top.serving} · ${formatKcal(top.calories)} kcal · ${formatGrams(top.protein_g)} prot · ${top.protein_cal_share}% kcal`;
 }
 
 function renderTable(ranked) {
@@ -274,10 +294,10 @@ function renderTable(ranked) {
 
   els.resultsSummary.textContent =
     ranked.length > 0
-      ? `Mostrando ${Math.min(visibleLimit, ranked.length)} de ${ranked.length} ${
+      ? `${Math.min(visibleLimit, ranked.length)} de ${ranked.length} ${
           ranked.length === 1 ? "item" : "itens"
-        } em ${activeChainsWithData} ${activeChainsWithData === 1 ? "rede com dados" : "redes com dados"}.`
-      : "0 itens correspondem à seleção atual.";
+        } · ${activeChainsWithData} ${activeChainsWithData === 1 ? "rede" : "redes"}`
+      : "0 itens";
 
   if (ranked.length === 0) {
     els.tableWrap.hidden = true;
@@ -286,15 +306,13 @@ function renderTable(ranked) {
 
     if (state.selectedChains.length === 0) {
       els.emptyTitle.textContent = "Nenhuma rede selecionada";
-      els.emptyDesc.textContent = "Marque pelo menos uma rede acima para ver o ranking de proteína por caloria.";
+      els.emptyDesc.textContent = "Marque uma ou mais redes acima.";
     } else if (activeChainsWithData === 0) {
-      els.emptyTitle.textContent = "Redes selecionadas ainda sem itens";
-      els.emptyDesc.textContent =
-        "Essas redes ainda estão sem dados por bloqueio de WAF na coleta. Ative outra rede acima ou veja a seção Fontes.";
+      els.emptyTitle.textContent = "Sem itens nessas redes";
+      els.emptyDesc.textContent = "Ative outra rede acima.";
     } else {
       els.emptyTitle.textContent = "Nenhum item encontrado";
-      els.emptyDesc.textContent =
-        "Limpe a busca, diminua a proteína mínima ou ligue outra categoria.";
+      els.emptyDesc.textContent = "Ajuste a busca ou os filtros.";
     }
     return;
   }
@@ -317,6 +335,7 @@ function renderTable(ranked) {
       const catLabel = dataset.categories[item.category]?.label ?? item.category;
       const showSection =
         item.section && item.section.trim().toLowerCase() !== catLabel.trim().toLowerCase();
+      const shortNote = compactItemNote(item.note);
 
       return `
         <tr class="${isTop ? "is-top-rank" : ""}">
@@ -327,7 +346,11 @@ function renderTable(ranked) {
             <div class="item-sub">
               <span class="item-tag">${escapeHtml(catLabel)}</span>
               ${showSection ? `<span>${escapeHtml(item.section)}</span>` : ""}
-              ${item.note ? `<span class="item-note">· ${escapeHtml(item.note)}</span>` : ""}
+              ${
+                shortNote
+                  ? `<span class="item-note" title="${escapeHtml(item.note)}">· ${escapeHtml(shortNote)}</span>`
+                  : ""
+              }
             </div>
           </td>
           <td class="col-serving">${escapeHtml(item.serving)}</td>
@@ -353,16 +376,15 @@ function renderTable(ranked) {
   if (remaining > 0) {
     els.moreRow.hidden = false;
     const nextBatch = Math.min(PAGE_SIZE, remaining);
-    els.btnMore.textContent = `Mostrar mais ${nextBatch} (restam ${remaining})`;
-    els.btnShowAll.textContent = `Mostrar todos (${ranked.length})`;
+    els.btnMore.textContent = `Mais ${nextBatch} (${remaining} restantes)`;
+    els.btnShowAll.textContent = `Todos (${ranked.length})`;
   } else {
     els.moreRow.hidden = true;
   }
 }
 
 function renderSourcesAndApi() {
-  const chainsWithData = dataset.chains.filter((c) => c.item_count > 0).length;
-  els.promoSummary.textContent = `${dataset.item_count} itens verificados em ${chainsWithData} de ${dataset.chains.length} redes · Atualizado em ${formatIsoDatePtBr(
+  els.datasetMeta.textContent = `${dataset.item_count} itens · ${dataset.chains.length} redes · ${formatIsoDatePtBr(
     dataset.generated_at
   )}`;
 
@@ -370,37 +392,24 @@ function renderSourcesAndApi() {
   const jsonUrl = `${origin}/data/menu.json`;
   els.curlSnippet.textContent = `curl -s ${jsonUrl} | jq '.items[:5]'`;
 
-  els.apiStats.innerHTML = `
-    <span class="stat-pill"><strong>${dataset.item_count}</strong> itens totais</span>
-    <span class="stat-pill"><strong>${dataset.chains.length}</strong> redes cadastradas</span>
-    <span class="stat-pill">Atualizado em <strong>${escapeHtml(formatIsoDatePtBr(dataset.generated_at))}</strong></span>
-  `;
-
-  const statusLabels = {
-    ok: { text: "Completo", cls: "status-ok" },
-    partial: { text: "Parcial", cls: "status-partial" },
-    blocked: { text: "Bloqueado (WAF)", cls: "status-blocked" },
-  };
-
   els.sourcesGrid.innerHTML = dataset.chains
     .map((c) => {
-      const st = statusLabels[c.status] ?? { text: c.status, cls: "status-partial" };
+      const dateShort = shortSourceDate(c.source_date);
+      const hostLabel = shortSourceHost(c.source_url);
+      const detailsHtml = c.status_note
+        ? `<details class="source-details"><summary>Detalhes</summary><p>${escapeHtml(c.status_note)}</p></details>`
+        : "";
       return `
         <article class="source-card">
           <div class="source-card-head">
             ${renderChainBadge(c.id)}
-            <span class="status-badge ${st.cls}">${escapeHtml(st.text)}</span>
+            <span class="source-count">${c.item_count} itens</span>
           </div>
-          <div class="source-kv">
-            <div><strong>Itens verificados:</strong> ${c.item_count}</div>
-            <div><strong>Data do documento:</strong> ${escapeHtml(c.source_date ?? "Não obtida")}</div>
-            <div><strong>Verificado em:</strong> ${escapeHtml(formatIsoDatePtBr(c.checked_at))}</div>
-            <div>
-              <strong>Fonte oficial:</strong>
-              <a href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener">${escapeHtml(c.source_url)}</a>
-            </div>
+          <div class="source-meta-line">
+            <span title="${escapeHtml(c.source_date ?? "")}">${escapeHtml(dateShort)}</span>
+            <a href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener">${escapeHtml(hostLabel)}</a>
           </div>
-          ${c.status_note ? `<p class="source-note">${escapeHtml(c.status_note)}</p>` : ""}
+          ${detailsHtml}
         </article>
       `;
     })
@@ -514,7 +523,7 @@ function bindEvents() {
         els.btnCopyCurl.textContent = "Copiar curl";
       }, 1800);
     } catch {
-      els.btnCopyCurl.textContent = "Selecione o texto ao lado";
+      els.btnCopyCurl.textContent = "Selecione ao lado";
     }
   });
 }
@@ -532,9 +541,9 @@ async function init() {
     bindEvents();
     update();
   } catch (err) {
-    els.promoSummary.textContent = "Erro ao carregar menu.json";
-    els.heroName.textContent = "Não foi possível carregar os dados";
-    els.heroMeta.textContent = `Detalhes: ${err.message}`;
+    els.datasetMeta.textContent = "Erro ao carregar menu.json";
+    els.heroName.textContent = "Erro ao carregar dados";
+    els.heroMeta.textContent = err.message;
     els.emptyState.hidden = false;
     els.tableWrap.hidden = true;
   }
