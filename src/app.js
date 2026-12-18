@@ -16,6 +16,15 @@ import {
 
 const PAGE_SIZE = 40;
 
+const CHAIN_MONOGRAMS = {
+  mcdonalds: "MC",
+  habibs: "HB",
+  "burger-king": "BK",
+  bobs: "BB",
+  subway: "SW",
+  giraffas: "GF",
+};
+
 let dataset = null;
 let chainMap = {};
 let state = null;
@@ -25,6 +34,8 @@ const els = {
   datasetMeta: document.getElementById("dataset-meta"),
   heroRank: document.getElementById("hero-rank"),
   heroChain: document.getElementById("hero-chain"),
+  heroThumb: document.getElementById("hero-thumb"),
+  heroThumbImg: document.getElementById("hero-thumb-img"),
   heroName: document.getElementById("hero-name"),
   heroMeta: document.getElementById("hero-meta"),
   heroRatio: document.getElementById("hero-ratio"),
@@ -138,6 +149,29 @@ function renderChainBadge(chainId) {
   const c = chainMap[chainId];
   if (!c) return escapeHtml(chainId);
   return `<span class="chain-badge" style="--chain-color:${escapeHtml(c.color)}"><span class="chain-badge-dot"></span>${escapeHtml(c.name)}</span>`;
+}
+
+function renderItemThumb(item) {
+  const c = chainMap[item.chain];
+  const color = c?.color ?? "#0B6E4F";
+  const mono = CHAIN_MONOGRAMS[item.chain] ?? item.chain.slice(0, 2).toUpperCase();
+  if (item.image_url) {
+    return `
+      <span class="item-thumb" style="--chain-color:${escapeHtml(color)}" data-mono="${escapeHtml(mono)}">
+        <img
+          class="item-thumb-img"
+          src="${escapeHtml(item.image_url)}"
+          alt=""
+          width="44"
+          height="44"
+          loading="lazy"
+          decoding="async"
+          referrerpolicy="no-referrer"
+        >
+      </span>
+    `;
+  }
+  return `<span class="item-thumb is-fallback" style="--chain-color:${escapeHtml(color)}" aria-hidden="true"><span class="item-thumb-mono">${escapeHtml(mono)}</span></span>`;
 }
 
 function compactItemNote(note) {
@@ -266,6 +300,8 @@ function renderSpotlight(ranked) {
   if (!best) {
     els.heroRank.textContent = "Sem itens";
     els.heroChain.innerHTML = "";
+    els.heroThumb.hidden = true;
+    els.heroThumbImg.removeAttribute("src");
     els.heroName.textContent = "Selecione uma rede";
     els.heroMeta.textContent = "";
     els.heroRatio.textContent = "-";
@@ -281,6 +317,13 @@ function renderSpotlight(ranked) {
 
   els.heroRank.textContent = `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
+  if (top.image_url) {
+    els.heroThumbImg.src = top.image_url;
+    els.heroThumb.hidden = false;
+  } else {
+    els.heroThumb.hidden = true;
+    els.heroThumbImg.removeAttribute("src");
+  }
   els.heroName.textContent = top.name;
   els.heroRatio.textContent = formatRatio(top.protein_per_100_kcal);
   els.heroBar.style.width = `${barPct}%`;
@@ -342,15 +385,20 @@ function renderTable(ranked) {
           <td class="col-rank">#${rank}</td>
           <td class="col-chain">${renderChainBadge(item.chain)}</td>
           <td class="col-item">
-            <div class="item-title">${escapeHtml(item.name)}</div>
-            <div class="item-sub">
-              <span class="item-tag">${escapeHtml(catLabel)}</span>
-              ${showSection ? `<span>${escapeHtml(item.section)}</span>` : ""}
-              ${
-                shortNote
-                  ? `<span class="item-note" title="${escapeHtml(item.note)}">· ${escapeHtml(shortNote)}</span>`
-                  : ""
-              }
+            <div class="item-row">
+              ${renderItemThumb(item)}
+              <div class="item-text">
+                <div class="item-title">${escapeHtml(item.name)}</div>
+                <div class="item-sub">
+                  <span class="item-tag">${escapeHtml(catLabel)}</span>
+                  ${showSection ? `<span>${escapeHtml(item.section)}</span>` : ""}
+                  ${
+                    shortNote
+                      ? `<span class="item-note" title="${escapeHtml(item.note)}">· ${escapeHtml(shortNote)}</span>`
+                      : ""
+                  }
+                </div>
+              </div>
             </div>
           </td>
           <td class="col-serving">${escapeHtml(item.serving)}</td>
@@ -427,6 +475,28 @@ function update() {
 }
 
 function bindEvents() {
+  // Swap broken remote images cleanly to the chain monogram fallback
+  document.addEventListener(
+    "error",
+    (e) => {
+      const img = e.target;
+      if (!(img instanceof HTMLImageElement)) return;
+      if (img === els.heroThumbImg) {
+        els.heroThumb.hidden = true;
+        return;
+      }
+      if (img.classList.contains("item-thumb-img")) {
+        const box = img.parentElement;
+        if (!box) return;
+        const mono = box.dataset.mono || "";
+        box.classList.add("is-fallback");
+        box.setAttribute("aria-hidden", "true");
+        box.innerHTML = `<span class="item-thumb-mono">${escapeHtml(mono)}</span>`;
+      }
+    },
+    true
+  );
+
   els.chainGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".chain-card[data-chain-id]");
     if (!btn) return;

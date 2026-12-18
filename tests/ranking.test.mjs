@@ -33,6 +33,17 @@ test("menu.json contains all 6 v1 chains with verified items and provenance meta
   assert.equal(bigMac.calories, 524);
   assert.equal(bigMac.protein_g, 26);
   assert.equal(bigMac.serving, "Por porção");
+  assert.ok(bigMac.image_url && bigMac.image_url.startsWith("https://"), "Big Mac should have official image_url");
+
+  for (const item of dataset.items) {
+    assert.ok(
+      item.image_url === null || (typeof item.image_url === "string" && item.image_url.startsWith("https://")),
+      `invalid image_url on ${item.id}: ${item.image_url}`
+    );
+  }
+  assert.equal(dataset.items.filter((i) => i.chain === "mcdonalds" && i.image_url).length, 167);
+  assert.equal(dataset.items.filter((i) => i.chain === "bobs" && i.image_url).length, 77);
+  assert.ok(dataset.items.filter((i) => i.chain === "giraffas" && i.image_url).length >= 60);
 });
 
 test("default state excludes drinks, sauces, desserts, and ingredients", () => {

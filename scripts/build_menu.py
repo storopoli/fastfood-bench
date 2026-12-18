@@ -22,6 +22,7 @@ import json
 import os
 import re
 import unicodedata
+import urllib.parse
 import urllib.request
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
@@ -182,6 +183,156 @@ def calc_ratio(protein_g: float | None, calories: float | None) -> float | None:
         return None
     val = (Decimal(str(protein_g)) / Decimal(str(calories))) * Decimal("100")
     return float(val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+def sanitize_image_url(url: Any) -> str | None:
+    if not url or not isinstance(url, str):
+        return None
+    u = url.strip()
+    if not u.startswith("https://"):
+        return None
+    parts = urllib.parse.urlsplit(u)
+    quoted_path = urllib.parse.quote(parts.path, safe="/$:%-_.,~()!*'@+")
+    return urllib.parse.urlunsplit((parts.scheme, parts.netloc, quoted_path, parts.query, parts.fragment))
+
+
+def norm_match_key(text: str | None) -> str:
+    s = unicodedata.normalize("NFD", text or "")
+    s = "".join(c for c in s if unicodedata.category(c) != "Mn")
+    s = s.lower().replace("®", "")
+    s = re.sub(r"[^a-z0-9]+", " ", s)
+    return " ".join(s.split())
+
+
+def attach_bobs_photos(items: list[dict[str, Any]], photos_path: Path) -> int:
+    raw = json.loads(photos_path.read_text(encoding="utf-8"))
+    by_exact: dict[str, str] = {}
+    by_norm: dict[str, str] = {}
+    for name, url in raw.items():
+        clean = sanitize_image_url(url)
+        if not clean:
+            continue
+        decoded = html.unescape(name).strip()
+        by_exact[decoded.lower()] = clean
+        by_norm[norm_match_key(decoded)] = clean
+
+    matched = 0
+    for it in items:
+        if it["chain"] != "bobs":
+            continue
+        url = by_exact.get(it["name"].strip().lower()) or by_norm.get(norm_match_key(it["name"]))
+        if url:
+            it["image_url"] = url
+            matched += 1
+    return matched
+
+
+GIRAFFAS_PHOTO_ALIASES = {
+    "file de frango grelhado": "tradicional frango grill",
+    "file de frango a milanesa": "tradicional frango a milanesa",
+    "file de frango a parmegiana": "file de frango a parmegiana",
+    "p1 peito de frango compactado": "brasil p1 frango compactado",
+    "steak bovino": "brasil p7 steak compactado",
+    "mega brutus": "megabrutus",
+    "x bacon burger": "x bacon",
+    "churrascos para 2": "churrasco pra 2",
+    "churrasquito para 2": "churrasquito pra 2",
+    "picanha familia": "picanha familia pra 3",
+    "biffinho de quadril": "giraprato biffinho",
+    "cubinhos de frango": "giraprato cubinhos de frango",
+    "girabox polenta sassami empanado": "girabox",
+    "girabox batata sassami empanado": "girabox",
+    "girabox polenta mandioca": "girabox",
+    "girabox batata mandioca": "girabox",
+    "batata frita media": "fritas media 90g",
+    "mandioca 8 unidades": "8 mandiocas fritas",
+    "polenta 16 unidades": "16 polentas fritas",
+    "maionese giraffas": "maionese giraffas 350g",
+    "canoa 6 sassamis": "6 filezinhos de frango empanados",
+    "estrogonofe de isca de frango": "estrogonofe de frango",
+    "parmegiana steak vegetariano": "parmegiana vegetariana",
+    "croc ovolactovegetariano": "croc vegetariano",
+    "croc de frango": "croc simples",
+    "duplo croc de frango": "croc duplo",
+    "triplo croc de frango": "croc triplo",
+    "petit gateau de chocolate": "petit gateau chocolate",
+    "petit gateau de ovomaltine": "petit gateau crocante",
+    "petit no copo chocolate": "petit gateau no copo chocolate",
+    "milk shake chocolate": "milk shake chocolate 400 ml",
+    "milk shake crocante": "milk shake crocante 400 ml",
+    "milk shake morango": "milk shake morango 400 ml",
+    "milk shake doce de leite bebidas": "milk shake doce de leite 400 ml",
+    "sorvete baunilha casquinha": "casquinha baunilha",
+    "sorvete chocolate casquinha": "casquinha chocolate",
+    "sorvete misto casquinha": "casquinha mista",
+    "coca cola": "coca cola refil",
+    "coca cola zero": "coca cola zero refil",
+    "fanta guarana": "fanta guarana refil",
+    "fanta laranja": "fanta laranja refil",
+    "fanta uva": "fanta uva refil",
+    "guarana jesus": "guarana jesus refil",
+    "sprite": "sprite refil",
+}
+
+
+def attach_giraffas_photos(items: list[dict[str, Any]], catalog_path: Path) -> int:
+    raw = json.loads(catalog_path.read_text(encoding="utf-8"))
+    cats = raw.get("data", {}).get("categorias") or []
+
+    non_combo: dict[str, str] = {}
+    combo_fallback: dict[str, str] = {}
+    for c in cats:
+        for p in c.get("produtos") or []:
+            img = sanitize_image_url(p.get("imagem"))
+            if not img:
+                continue
+            n = norm_match_key(p.get("nome"))
+            if not n:
+                continue
+            target = combo_fallback if n.startswith("combo ") else non_combo
+            keys = [n]
+            for pref in ("combo ", "tradicional ", "brasil p1 ", "brasil p7 ", "brasil p12 ", "giraprato ", "giralanche "):
+                if n.startswith(pref):
+                    keys.append(n[len(pref):].strip())
+            for k in list(keys):
+                m = re.match(r"^(.*)\s+(duplo|triplo)$", k)
+                if m:
+                    keys.append(f"{m.group(2)} {m.group(1)}")
+                m2 = re.match(r"^(.*)\s+simples$", k)
+                if m2:
+                    keys.append(m2.group(1))
+            for k in keys:
+                if k:
+                    target.setdefault(k, img)
+
+    matched = 0
+    for it in items:
+        if it["chain"] != "giraffas":
+            continue
+        n = norm_match_key(it["name"])
+        sec = norm_match_key(it.get("section"))
+
+        # Guard section-specific edge cases to avoid mismatches
+        if n == "croc" and sec == "adicionais":
+            continue
+        if n == "file de tilapia" and sec == "saladas":
+            continue
+
+        url = None
+        if n == "frango crocante":
+            url = non_combo.get("tradicional coxxao de frango crocante") if sec == "tradicionais" else non_combo.get("frango crocante")
+        elif n == "sassami empanado" and sec == "adicionais":
+            url = non_combo.get("2 filezinhos de frango empanados")
+        elif n in GIRAFFAS_PHOTO_ALIASES:
+            ak = GIRAFFAS_PHOTO_ALIASES[n]
+            url = non_combo.get(ak) or combo_fallback.get(ak)
+        else:
+            url = non_combo.get(n) or combo_fallback.get(n)
+
+        if url:
+            it["image_url"] = url
+            matched += 1
+    return matched
 
 
 # ---------------------------------------------------------------------------
@@ -1267,6 +1418,7 @@ def parse_mcdonalds(json_path: Path) -> list[dict[str, Any]]:
                 "fat_g": clean_num(fat),
                 "sodium_mg": clean_num(sod),
                 "protein_per_100_kcal": calc_ratio(prot, kcal),
+                "image_url": sanitize_image_url(row.get("image")),
                 "note": note,
             })
 
@@ -1310,6 +1462,8 @@ def main() -> None:
     parser.add_argument("--bobs-ocr", type=Path, required=True)
     parser.add_argument("--habibs-pdf", type=Path, default=None)
     parser.add_argument("--mcdonalds-json", type=Path, default=None)
+    parser.add_argument("--bobs-photos", type=Path, default=None)
+    parser.add_argument("--giraffas-catalog", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=Path("public/data/menu.json"))
     args = parser.parse_args()
 
@@ -1322,6 +1476,14 @@ def main() -> None:
     all_items.extend(parse_bobs_ocr(args.bobs_ocr))
     all_items.extend(parse_subway(args.subway_pdf))
     all_items.extend(parse_giraffas(args.giraffas_pdf))
+
+    if args.bobs_photos:
+        attach_bobs_photos(all_items, args.bobs_photos)
+    if args.giraffas_catalog:
+        attach_giraffas_photos(all_items, args.giraffas_catalog)
+
+    for it in all_items:
+        it.setdefault("image_url", None)
 
     all_items = assign_unique_ids(all_items)
 

@@ -60,6 +60,13 @@ function validateDataset(data) {
         `Item ${item.id} ratio mismatch: got ${item.protein_per_100_kcal}, expected ${expectedRatio}`
       );
     }
+    if (
+      item.image_url !== null &&
+      item.image_url !== undefined &&
+      (typeof item.image_url !== "string" || !item.image_url.startsWith("https://"))
+    ) {
+      throw new Error(`Item ${item.id} has invalid image_url: ${item.image_url}`);
+    }
     counts[item.chain] = (counts[item.chain] || 0) + 1;
   }
 

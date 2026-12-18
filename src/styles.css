@@ -27,6 +27,7 @@
   --input-bg: #FFFFFF;
   --pill-bg: rgba(0, 0, 0, 0.08);
   --bar-fill: #0B6E4F;
+  --thumb-bg: #FFFFFF;
   --radius: 10px;
   --wide: 1160px;
   --pad: 20px;
@@ -63,6 +64,7 @@
   --input-bg: #111614;
   --pill-bg: rgba(255, 255, 255, 0.12);
   --bar-fill: #18A979;
+  --thumb-bg: #F4F5F3;
 }
 
 * {
@@ -354,6 +356,42 @@ code {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--muted);
+}
+
+.spotlight-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spotlight-thumb {
+  width: 56px;
+  height: 56px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--thumb-bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+}
+
+.spotlight-thumb[hidden] {
+  display: none;
+}
+
+.spotlight-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.spotlight-info {
+  flex: 1;
+  min-width: 0;
 }
 
 .spotlight-main {
@@ -765,6 +803,68 @@ code {
 
 tr.is-top-rank .col-rank {
   color: var(--accent-text);
+}
+
+.item-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.item-text {
+  min-width: 0;
+}
+
+.item-thumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 8px;
+  background: var(--thumb-bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+
+.item-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.16s ease;
+}
+
+.rank-table tbody tr:hover .item-thumb img {
+  transform: scale(1.06);
+}
+
+.item-thumb.is-fallback {
+  background: var(--surface-alt);
+  border-color: var(--line);
+  padding: 0;
+  position: relative;
+}
+
+.item-thumb-mono {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.item-thumb-mono::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--chain-color, var(--accent));
 }
 
 .item-title {
