@@ -115,9 +115,23 @@
 
     <section class="board-section" id="ranking" aria-labelledby="ranking-title">
       <div class="wrap">
-        <div class="section-head">
-          <h2 id="ranking-title">Ranking</h2>
-          <p class="section-sub" id="results-summary" aria-live="polite">Carregando...</p>
+        <div class="section-head board-head">
+          <div class="board-head-title">
+            <h2 id="ranking-title">Ranking</h2>
+            <p class="section-sub" id="results-summary" aria-live="polite">Carregando...</p>
+          </div>
+          <button
+            type="button"
+            class="mode-switch"
+            role="switch"
+            data-toggle="bunlessEstimate"
+            aria-checked="false"
+            title="Desconta pão de referência (estimativa) nos sanduíches elegíveis"
+          >
+            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+            <span>Sem pão</span>
+            <span class="est-tag">est.</span>
+          </button>
         </div>
 
         <div class="controls-panel">
@@ -140,9 +154,6 @@
               </button>
               <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
                 + Ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
-              </button>
-              <button type="button" class="toggle-chip toggle-chip-estimate" data-toggle="bunlessEstimate" aria-pressed="false" title="Desconta pão de referência (estimativa) nos sanduíches elegíveis">
-                Sem pão <span class="est-tag">est.</span>
               </button>
             </div>
           </div>

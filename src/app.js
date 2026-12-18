@@ -266,9 +266,14 @@ function syncControlsFromState() {
   els.sortSelect.value = state.sortBy;
   els.minProteinSelect.value = String(state.minProtein);
 
-  document.querySelectorAll(".toggle-chip[data-toggle]").forEach((btn) => {
+  document.querySelectorAll("[data-toggle]").forEach((btn) => {
     const key = btn.dataset.toggle;
-    btn.setAttribute("aria-pressed", String(Boolean(state[key])));
+    const active = String(Boolean(state[key]));
+    if (btn.getAttribute("role") === "switch") {
+      btn.setAttribute("aria-checked", active);
+    } else {
+      btn.setAttribute("aria-pressed", active);
+    }
   });
 }
 
@@ -616,7 +621,7 @@ function bindEvents() {
     update();
   });
 
-  document.querySelectorAll(".toggle-chip[data-toggle]").forEach((btn) => {
+  document.querySelectorAll("[data-toggle]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const key = btn.dataset.toggle;
       state[key] = !state[key];
