@@ -1,0 +1,4 @@
+# Cloudflare Pages static configuration (free plan, no server/Functions)
+name = "fastfood-bench"
+compatibility_date = "2026-12-18"
+pages_build_output_dir = "dist"

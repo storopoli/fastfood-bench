@@ -1,0 +1,1385 @@
+#!/usr/bin/env python3
+"""
+Gera public/data/menu.json a partir das tabelas nutricionais oficiais do Brasil.
+
+Uso (a partir da raiz do repositório):
+  uv run --with pdfplumber --with rapidocr-onnxruntime python3 scripts/build_menu.py \
+    --bk-pdf /caminho/bk.pdf \
+    --subway-pdf /caminho/subway.pdf \
+    --giraffas-pdf /caminho/giraffas.pdf \
+    --bobs-ocr /caminho/bobs_ocr_raw.json
+
+Também é possível baixar novamente as fontes públicas acessíveis com --fetch,
+ou importar manualmente o PDF do Habib's baixado de uma rede brasileira com --habibs-pdf.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import html
+import json
+import os
+import re
+import unicodedata
+import urllib.request
+from decimal import Decimal, ROUND_HALF_UP
+from pathlib import Path
+from typing import Any
+
+import pdfplumber
+
+TODAY = "2026-12-18"
+
+SOURCES = {
+    "mcdonalds": {
+        "id": "mcdonalds",
+        "name": "McDonald's",
+        "short": "McDonald's",
+        "color": "#DA291C",
+        "accent": "#FFC72C",
+        "source_url": "https://www.mcdonalds.com.br/cardapio",
+        "source_type": "api",
+        "source_date": "2026-12-08 (última atualização na API oficial BR; coletado em 2026-12-18)",
+        "checked_at": TODAY,
+        "status": "partial",
+        "status_note": (
+            "Coletado da API oficial do McDonald's Brasil (country=br). A tabela oficial mostra "
+            "valores por porção sem peso em gramas. Três bebidas sem dados nutricionais completos "
+            "na API (Coca-Cola 400ml, Coca-Cola Zero Açúcar 400ml e Água gaseificada) e os combos "
+            "Méqui Box e McOferta (sem tabela nutricional própria) foram omitidos."
+        ),
+    },
+    "habibs": {
+        "id": "habibs",
+        "name": "Habib's",
+        "short": "Habib's",
+        "color": "#C8102E",
+        "accent": "#F3C623",
+        "source_url": "https://www.habibs.com.br/storage/pdf/tb_nutri.pdf",
+        "source_type": "pdf",
+        "source_date": "2026-12 (Dezembro 2026; ModDate 2026-12-09)",
+        "checked_at": TODAY,
+        "status": "ok",
+        "status_note": (
+            "Tabela nutricional oficial completa do Habib's Brasil (Dezembro 2026, incluindo "
+            "salgados, sanduíches, pratos, pizzas, pratos árabes, bebidas, cafés e tabela de "
+            "sobremesas e sorvetes). Pratos, pizzas e beirutes são reportados por 100 g conforme rótulo oficial ANVISA."
+        ),
+    },
+    "burger-king": {
+        "id": "burger-king",
+        "name": "Burger King",
+        "short": "Burger King",
+        "color": "#D62300",
+        "accent": "#F5EBDC",
+        "source_url": "https://bk-media.burgerking.com.br/Tabela-Nutricional-Geral.pdf",
+        "source_type": "pdf",
+        "source_date": "2024-01 (revisão no PDF; arquivo atualizado no servidor em 2026-07-29)",
+        "checked_at": TODAY,
+        "status": "ok",
+        "status_note": "Tabela nutricional oficial completa do Burger King Brasil (PDF oficial).",
+    },
+    "bobs": {
+        "id": "bobs",
+        "name": "Bob's",
+        "short": "Bob's",
+        "color": "#D91A2A",
+        "accent": "#FFD100",
+        "source_url": "https://bobs.com.br/cardapio",
+        "source_type": "web",
+        "source_date": "2025-07 (indicado em bobs.com.br; verificado em 2026-12-18)",
+        "checked_at": TODAY,
+        "status": "partial",
+        "status_note": (
+            "77 de 81 produtos do cardápio oficial em bobs.com.br têm tabela nutricional publicada. "
+            "Quatro itens de café da manhã estão sem tabela no site (Cappuccino com Creme de Leite em Pó, "
+            "Cappuccino com Nuts, Choco Bob's e Pão de Queijo com Nuts). "
+            "Os sanduíches são informados por 100 g, seguindo o rótulo oficial ANVISA."
+        ),
+    },
+    "subway": {
+        "id": "subway",
+        "name": "Subway",
+        "short": "Subway",
+        "color": "#008C15",
+        "accent": "#FFC600",
+        "source_url": "https://sbw-cms.zamp.com.br/Tabela_Nutricional_15_05_2026_a7b1fe9dee/Tabela_Nutricional_15_05_2026_a7b1fe9dee.pdf",
+        "source_type": "pdf",
+        "source_date": "2026-10-15 (Enxoval Fixo 2026; arquivo de 15/05/2026 revisado em 15/10/2026)",
+        "checked_at": TODAY,
+        "status": "ok",
+        "status_note": (
+            "Tabela oficial da Zamp/Subway Brasil (Enxoval Fixo 2026). Inclui 4 subs/saladas montados "
+            "e todos os ingredientes individuais (proteínas, pães, queijos, vegetais, molhos e acompanhamentos) "
+            "para montar seu Sub."
+        ),
+    },
+    "giraffas": {
+        "id": "giraffas",
+        "name": "Giraffas",
+        "short": "Giraffas",
+        "color": "#E65300",
+        "accent": "#FFB81C",
+        "source_url": "https://www.giraffas.com.br/documentos/Tabela_Nutricional_A3_26.pdf",
+        "source_type": "pdf",
+        "source_date": "2026-03 (Março/2026)",
+        "checked_at": TODAY,
+        "status": "ok",
+        "status_note": (
+            "Tabela nutricional oficial completa do Giraffas (Março/2026). Nos pratos principais, "
+            "a tabela oficial informa apenas a porção de proteína (e molho/queijo quando indicado), "
+            "sem os acompanhamentos escolhidos pelo cliente."
+        ),
+    },
+}
+
+CATEGORIES = {
+    "principal": {"label": "Sanduíches e Pratos", "default_included": True},
+    "acompanhamento": {"label": "Acompanhamentos", "default_included": True},
+    "bebida": {"label": "Bebidas", "default_included": False},
+    "molho": {"label": "Molhos", "default_included": False},
+    "sobremesa": {"label": "Sobremesas e Shakes", "default_included": False},
+    "ingrediente": {"label": "Adicionais e Ingredientes", "default_included": False},
+}
+
+
+def slugify(text: str) -> str:
+    norm = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    norm = re.sub(r"[^a-zA-Z0-9]+", "-", norm.lower()).strip("-")
+    return norm or "item"
+
+
+def parse_br_num(s: Any) -> float | None:
+    if s is None:
+        return None
+    s = str(s).strip()
+    if not s or s in ("*", "(**)", "-", "NA", "N/A"):
+        return None
+    s = re.sub(r"\s*\([^)]*\)", "", s).strip()
+    s = s.rstrip("*").strip()
+    s = re.sub(r"\s*(kcal|kJ|mg|ml|g)\b", "", s, flags=re.I).strip()
+    if not s or s == "*":
+        return None
+    if "," in s and "." in s:
+        s = s.replace(".", "").replace(",", ".")
+    elif "," in s:
+        s = s.replace(",", ".")
+    elif re.match(r"^\d{1,3}(\.\d{3})+$", s):
+        s = s.replace(".", "")
+    return float(s)
+
+
+def clean_num(v: float | None) -> int | float | None:
+    if v is None:
+        return None
+    r = round(v, 2)
+    return int(r) if r == int(r) else r
+
+
+def calc_ratio(protein_g: float | None, calories: float | None) -> float | None:
+    if protein_g is None or calories is None or calories <= 0:
+        return None
+    val = (Decimal(str(protein_g)) / Decimal(str(calories))) * Decimal("100")
+    return float(val.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+
+
+# ---------------------------------------------------------------------------
+# 1. BURGER KING
+# ---------------------------------------------------------------------------
+def parse_burger_king(pdf_path: Path) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    with pdfplumber.open(pdf_path) as pdf:
+        p = pdf.pages[0]
+        section = ""
+        for tb in p.extract_tables():
+            for row in tb:
+                cells = [re.sub(r"\s+", " ", c).strip() if c else "" for c in row]
+                nonempty = [c for c in cells if c]
+                if not nonempty:
+                    continue
+                if len(nonempty) >= 6 and "Porção" in nonempty[1]:
+                    section = nonempty[0]
+                    continue
+                if len(nonempty) < 6:
+                    continue
+
+                name = nonempty[0]
+                serving = nonempty[1]
+                kcal = parse_br_num(nonempty[2])
+                carbs = parse_br_num(nonempty[4])
+                prot = parse_br_num(nonempty[5])
+                fat = parse_br_num(nonempty[6])
+                sodium = parse_br_num(nonempty[-1])
+
+                # "*" em bebidas/molhos no PDF do BK indica quantidade não significativa (0)
+                if prot is None and nonempty[5] == "*":
+                    prot = 0.0
+                if carbs is None and nonempty[4] == "*":
+                    carbs = 0.0
+                if fat is None and nonempty[6] == "*":
+                    fat = 0.0
+
+                # Pular linha duplicada de referência 100 g do Mega Stacker Cheddar 2.0
+                # (a porção completa 416 g já está em SANDUÍCHES DE CARNE)
+                if section == "PRODUTOS SAZONAIS" and name == "Mega Stacker Cheddar 2.0" and serving == "100 g":
+                    continue
+
+                sec_up = section.upper()
+                note = None
+                if sec_up in ("SANDUÍCHES WHOPPER®", "SANDUÍCHES DE CARNE", "SANDUÍCHES DE FRANGO", "VEGGIES"):
+                    cat = "principal"
+                elif sec_up == "ACOMPANHAMENTOS":
+                    cat = "sobremesa" if "IOGURTE" in name.upper() else "acompanhamento"
+                elif sec_up == "MOLHOS":
+                    cat = "molho"
+                elif sec_up in ("SHAKES", "SOBREMESAS"):
+                    cat = "sobremesa"
+                elif sec_up == "BEBIDAS":
+                    cat = "bebida"
+                elif sec_up == "PRODUTOS SAZONAIS":
+                    note = "Produto sazonal"
+                    up_n = name.upper()
+                    if any(k in up_n for k in ("SHAKE", "MIX", "CASQUINHA")):
+                        cat = "sobremesa"
+                    elif "BATATA" in up_n:
+                        cat = "acompanhamento"
+                    else:
+                        cat = "principal"
+                        if serving == "100 g":
+                            note = "Produto sazonal · valores por 100 g"
+                else:
+                    cat = "principal"
+
+                items.append({
+                    "chain": "burger-king",
+                    "name": name,
+                    "category": cat,
+                    "section": title_section_pt(section),
+                    "serving": serving,
+                    "calories": clean_num(kcal),
+                    "protein_g": clean_num(prot),
+                    "carbs_g": clean_num(carbs),
+                    "fat_g": clean_num(fat),
+                    "sodium_mg": clean_num(sodium),
+                    "protein_per_100_kcal": calc_ratio(prot, kcal),
+                    "note": note,
+                })
+    return items
+
+
+# ---------------------------------------------------------------------------
+# 2. SUBWAY BRASIL
+# ---------------------------------------------------------------------------
+def parse_subway(pdf_path: Path) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    pat = re.compile(
+        r"^\s*(.+?)\s{2,}"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*kcal)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*g)\s+"
+        r"([\d,.]+\s*mg)\s+"
+        r"([\d,.]+\s*mg)\s*$"
+    )
+    with pdfplumber.open(pdf_path) as pdf:
+        p = pdf.pages[1]
+        txt = p.crop((0, 0, 1145, p.height)).extract_text(layout=True)
+        section = ""
+        for line in txt.splitlines():
+            s = line.strip()
+            if not s or s.startswith("Tabela") or "iinndddd" in s:
+                continue
+            if "Porção" in s and "Valor energético" in s:
+                section = re.split(r"\s{2,}", s)[0].strip()
+                continue
+            m = pat.match(line)
+            if not m:
+                continue
+
+            name = m.group(1).strip()
+            name = re.sub(r"(?<=[a-zA-ZÀ-ÿ])[12]$", "", name)
+            serving = re.sub(r"(\d)(g)\b", r"\1 g", m.group(2).strip())
+            kcal = parse_br_num(m.group(3))
+            carbs = parse_br_num(m.group(4))
+            prot = parse_br_num(m.group(5))
+            fat = parse_br_num(m.group(6))
+            sodium = parse_br_num(m.group(10))
+
+            sec_up = section.upper()
+            note = None
+            if sec_up == "SUBS":
+                cat = "principal"
+            elif sec_up == "MOLHOS":
+                cat = "molho"
+                if name == "Molho Parmesão":
+                    note = "Molho sabor parmesão"
+            elif sec_up == "ACOMPANHAMENTOS":
+                if "COOKIE" in name.upper():
+                    cat = "sobremesa"
+                else:
+                    cat = "acompanhamento"
+            elif sec_up == "PROTEÍNAS":
+                cat = "ingrediente"
+                note = "Porção individual de proteína (Monte seu Sub)"
+            elif sec_up == "PÃES":
+                cat = "ingrediente"
+                name = f"Pão {name}" if not name.lower().startswith("pão") else name
+                note = "Pão individual (Monte seu Sub)"
+            elif sec_up == "LÁCTEOS":
+                cat = "ingrediente"
+                note = "Queijo/lácteo individual (Monte seu Sub)"
+                if name == "Cheddar Cremoso":
+                    note = "Molho sabor cheddar · ingrediente (Monte seu Sub)"
+            elif sec_up == "VEGETAIS":
+                cat = "ingrediente"
+                note = "Vegetal individual (Monte seu Sub)"
+            elif sec_up == "CONDIMENTOS E EXTRAS":
+                cat = "molho"
+                note = "Condimento/extra (Monte seu Sub)"
+            else:
+                cat = "ingrediente"
+
+            items.append({
+                "chain": "subway",
+                "name": name,
+                "category": cat,
+                "section": title_section_pt(section),
+                "serving": serving,
+                "calories": clean_num(kcal),
+                "protein_g": clean_num(prot),
+                "carbs_g": clean_num(carbs),
+                "fat_g": clean_num(fat),
+                "sodium_mg": clean_num(sodium),
+                "protein_per_100_kcal": calc_ratio(prot, kcal),
+                "note": note,
+            })
+    return items
+
+
+# ---------------------------------------------------------------------------
+# 3. GIRAFFAS
+# ---------------------------------------------------------------------------
+GIRAFFAS_SECTIONS = [
+    "ACOMPANHAMENTOS E MOLHOS",
+    "MOLHOS À ESCOLHA DO CLIENTE",
+    "ESTROGONOFE E PARMEGIANA",
+    "DO TAMANHO DA SUA FOME",
+    "PARA COMPARTILHAR",
+    "BURGER E CHICKEN",
+    "BRASILEIRINHO",
+    "BRASILEIRÃO",
+    "TRADICIONAIS",
+    "VEGETARIANO",
+    "CHURRASCOS",
+    "HAPPY HOUR",
+    "SOBREMESAS",
+    "ADICIONAIS",
+    "MILK-SHAKE",
+    "GIRAPRATO",
+    "SALADAS",
+    "BEBIDAS",
+    "BRASIL",
+]
+
+LOWER_PT_WORDS = {"de", "da", "do", "das", "dos", "e", "com", "sem", "à", "ao", "a", "no", "na", "para", "por", "em", "c/"}
+UPPER_PT_WORDS = {"P1", "BK", "BBQ"}
+
+
+def title_pt(text: str) -> str:
+    text = re.sub(r"\s+", " ", text).strip()
+    # Fix known PDF typos from Giraffas InDesign export
+    fixes = {
+        "BIFFÃO ACEBOLAD0": "BIFFÃO ACEBOLADO",
+        "LINQUIÇA ACEBOLADA": "LINGUIÇA ACEBOLADA",
+        "DOCE D5E LEITE": "DOCE DE LEITE",
+        "SASSAM À MILANESA": "SASSAMI À MILANESA",
+        "4 SASAMI E 1 BATATA MÉDIA": "4 SASSAMIS E 1 BATATA MÉDIA",
+        "6 SASAMIS": "6 SASSAMIS",
+        "X - EGG": "X-EGG",
+        "ALFACE+PÃO": "ALFACE + PÃO",
+    }
+    up = text.upper()
+    for bad, good in fixes.items():
+        if bad in up:
+            up = up.replace(bad, good)
+    words = up.split(" ")
+    out = []
+    for idx, w in enumerate(words):
+        if not w:
+            continue
+        # Preserve hyphenated pieces cleanly
+        parts = w.split("-")
+        conv_parts = []
+        for pi, part in enumerate(parts):
+            raw_clean = part.strip("()\"'")
+            if raw_clean in UPPER_PT_WORDS:
+                conv_parts.append(part)
+            elif raw_clean == "C/":
+                conv_parts.append("com")
+            elif raw_clean == "PÇ":
+                conv_parts.append("porção")
+            elif idx > 0 and pi == 0 and raw_clean.lower() in LOWER_PT_WORDS and not part.startswith("("):
+                conv_parts.append(part.lower())
+            else:
+                # Capitalize first alphabetic char
+                m = re.match(r"^([^A-ZÀ-Ýa-zà-ý]*)(.*)$", part)
+                if m and m.group(2):
+                    conv_parts.append(m.group(1) + m.group(2)[0].upper() + m.group(2)[1:].lower())
+                else:
+                    conv_parts.append(part.lower())
+        out.append("-".join(conv_parts))
+    res = " ".join(out)
+    # Polish brand spellings
+    res = res.replace("Coca-cola", "Coca-Cola").replace("Milk-shake", "Milk-Shake")
+    res = res.replace("X-bacon", "X-Bacon").replace("X-salada", "X-Salada").replace("X-egg", "X-Egg")
+    res = res.replace("Petit Gâteau", "Petit Gâteau")
+    return res
+
+
+def title_section_pt(sec: str) -> str:
+    sec = re.sub(r"\s+", " ", sec).strip()
+    if sec.upper() == "SUBS":
+        return "Subs"
+    if sec.upper() == "VEGGIES":
+        return "Veggies"
+    if sec.upper() == "SANDUÍCHES WHOPPER®":
+        return "Sanduíches Whopper®"
+    return title_pt(sec)
+
+
+def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str, str, str | None]:
+    s = raw_name.strip()
+    s = re.sub(r"^\*+\s*", "", s).strip()
+    s = re.sub(r"\s+", " ", s)
+
+    serving = None
+    extra_desc = None
+
+    # Keep Girabox flavor distinction in the name (Batata vs Polenta)
+    if "GIRABOX" not in s.upper():
+        m_comp = re.search(r"\(([^)]*\+[^)]*)\)", s)
+        if m_comp:
+            extra_desc = title_pt(m_comp.group(1))
+            s = (s[: m_comp.start()] + " " + s[m_comp.end() :]).strip()
+            s = re.sub(r"\s+", " ", s)
+
+    # 2. Extract serving weight/volume
+    m_paren_wt = re.search(r"\((\d+(?:[.,]\d+)?\s*(?:g|ml))\)", s, flags=re.I)
+    m_units_paren = re.search(r"\((\d+\s*UNIDADES?)\)", s, flags=re.I)
+    m_unit = re.search(r"-\s*(1\s*UNIDADE|1\s*PORÇÃO)\b", s, flags=re.I)
+
+    if m_paren_wt and section == "PARA COMPARTILHAR":
+        wt_num = parse_br_num(re.sub(r"[a-zA-Z\s]+", "", m_paren_wt.group(1)))
+        unit = "ml" if "ml" in m_paren_wt.group(1).lower() else "g"
+        serving = f"{clean_num(wt_num)} {unit}"
+        before = s[: m_paren_wt.start()].strip()
+        after = s[m_paren_wt.end() :].strip()
+        if after and len(after) > 12:
+            extra_desc = title_pt(after) if not extra_desc else f"{extra_desc} · {title_pt(after)}"
+            s = before
+        else:
+            s = (before + " " + after).strip()
+    else:
+        units_suffix = None
+        if m_units_paren:
+            units_suffix = m_units_paren.group(1).lower()
+            s = (s[: m_units_paren.start()] + " " + s[m_units_paren.end() :]).strip()
+        elif m_unit:
+            s = (s[: m_unit.start()] + " " + s[m_unit.end() :]).strip()
+        s = re.sub(r"\s+", " ", s)
+
+        # Match the last weight/volume token in s (e.g., "80,00g", "400ML", "250g")
+        wt_matches = list(re.finditer(r"\b(\d+(?:[.,]\d+)?)\s*(g|ml)\b", s, flags=re.I))
+        if wt_matches:
+            m_wt = wt_matches[-1]
+            wt_num = parse_br_num(m_wt.group(1))
+            unit = m_wt.group(2).lower()
+            serving = f"{clean_num(wt_num)} {unit}"
+            if units_suffix:
+                serving = f"{serving} ({units_suffix})"
+            s = (s[: m_wt.start()] + " " + s[m_wt.end() :]).strip()
+        elif units_suffix:
+            serving = units_suffix
+        elif m_unit:
+            serving = m_unit.group(1).lower()
+        else:
+            serving = "1 porção"
+
+    s = re.sub(r"\s+", " ", s).strip(" -–,")
+    # Prefix milk-shake flavor names with "Milk-Shake de ..."
+    if section == "MILK-SHAKE" and not s.upper().startswith("MILK"):
+        s = f"MILK-SHAKE {s}"
+    if "GIRABOX" in s.upper() and s.startswith("("):
+        m_g = re.match(r"^(\([^)]+\))\s+(GIRABOX.*)$", s, flags=re.I)
+        if m_g:
+            s = f"{m_g.group(2)} {m_g.group(1)}"
+    name = title_pt(s)
+    # Use comma-decimal in serving display for Portuguese? Keep clean standard ("36,5 g")
+    serving = re.sub(r"(\d)\.(\d)", r"\1,\2", serving)
+    return name, serving, extra_desc
+
+
+def parse_giraffas(pdf_path: Path) -> list[dict[str, Any]]:
+    raw_items: list[dict[str, Any]] = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for pi, p in enumerate(pdf.pages, 1):
+            tbs = sorted(p.find_tables(), key=lambda t: t.bbox[0])
+            for tb in tbs:
+                x0, top, x1, bottom = tb.bbox
+                crop = p.crop((max(0, x0 - 2), max(0, top - 2), min(p.width, x1 + 2), min(p.height, bottom + 2)))
+                # Use table row bands AND also check inside each row for merged header + item
+                # (like DOCE DE LEITE 400ML merged with MILK-SHAKE/BEBIDAS header on P2C2)
+                section = ""
+                for r_obj in tb.rows:
+                    ry0, ry1 = r_obj.bbox[1], r_obj.bbox[3]
+                    # Use vertical midpoint filter on words rather than expanding ry0 upward,
+                    # so wrapped text from the row above never bleeds into the next row.
+                    rcrop = p.crop((max(0, x0 - 2), max(0, ry0), min(p.width, x1 + 2), min(p.height, ry1)))
+                    words = rcrop.extract_words(x_tolerance=1.5, y_tolerance=1.5)
+                    words = [w for w in words if (w["top"] + w["bottom"]) / 2.0 >= ry0 and (w["top"] + w["bottom"]) / 2.0 <= ry1]
+                    if not words:
+                        continue
+                    # Group words into y-lines (tight tolerance 2.3pt)
+                    y_lines: list[list[dict[str, Any]]] = []
+                    for w in sorted(words, key=lambda w: (w["top"], w["x0"])):
+                        placed = False
+                        for ln in y_lines:
+                            if abs(w["top"] - ln[0]["top"]) <= 2.3:
+                                ln.append(w)
+                                placed = True
+                                break
+                        if not placed:
+                            y_lines.append([w])
+
+                    # Check if this row contains a section header (and whether it ALSO contains a data line!)
+                    val_line = None
+                    header_y = None
+                    matched_sec = None
+                    for ln in y_lines:
+                        ln_sorted = sorted(ln, key=lambda w: w["x0"])
+                        t = " ".join(w["text"] for w in ln_sorted)
+                        if val_line is None and re.search(r"\d+[.,]\d+\s*/\s*\d+", t):
+                            val_line = ln_sorted
+                        for sec in GIRAFFAS_SECTIONS:
+                            # Match whole section word so "BRASIL" doesn't collide with "BRASILEIRÃO"
+                            if re.search(rf"(?<![A-ZÀ-Ý]){re.escape(sec)}(?![A-ZÀ-Ý])", t.upper()) and ("(K" in t or "Carbo" in t or "Valor" in t or "Aç" in t or "Pro" in t or "Va" in t):
+                                matched_sec = sec
+                                header_y = ln_sorted[0]["top"]
+                                break
+
+                    # Check whole row text for pure section header rows (whose section title
+                    # and column labels can differ by >2.3pt vertically, e.g. BRASIL).
+                    if val_line is None:
+                        row_all = " ".join(w["text"] for w in sorted(words, key=lambda w: (w["top"], w["x0"])))
+                        for sec in GIRAFFAS_SECTIONS:
+                            if re.search(rf"(?<![A-ZÀ-Ý]){re.escape(sec)}(?![A-ZÀ-Ý])", row_all.upper()) and (
+                                "(K" in row_all or "Carbo" in row_all or "Valor" in row_all or "Sódio" in row_all or "Gorduras" in row_all
+                            ):
+                                section = sec
+                                break
+                        continue
+
+                    if matched_sec and header_y < val_line[0]["top"]:
+                        section = matched_sec
+
+                    num_start_x = None
+                    for idx, w in enumerate(val_line):
+                        if "/" in w["text"] and re.search(r"\d+[.,]\d+/\d+", w["text"]):
+                            num_start_x = w["x0"]
+                            break
+                        if w["text"].startswith("/") and idx > 0:
+                            num_start_x = val_line[idx - 1]["x0"]
+                            break
+                    if num_start_x is None:
+                        if matched_sec:
+                            section = matched_sec
+                        continue
+
+                    # Exclude words belonging to a trailing section header in the same merged row
+                    max_y_allowed = (header_y - 3.0) if (matched_sec and header_y > val_line[0]["top"]) else 1e9
+                    left_words = [w for w in words if w["x0"] < num_start_x - 1 and w["top"] < max_y_allowed]
+                    left_words.sort(key=lambda w: (round(w["top"] / 3.0), w["x0"]))
+                    name_raw = " ".join(w["text"] for w in left_words)
+                    name_raw = re.sub(r"%?\s*VD\s*\(\*\)`?", "", name_raw).strip()
+                    # Strip any section header words if merged above
+                    if matched_sec and header_y < val_line[0]["top"]:
+                        left_words = [w for w in words if w["x0"] < num_start_x - 1 and w["top"] > header_y + 3]
+                        left_words.sort(key=lambda w: (round(w["top"] / 3.0), w["x0"]))
+                        name_raw = re.sub(r"%?\s*VD\s*\(\*\)`?", "", " ".join(w["text"] for w in left_words)).strip()
+
+                    num_str = " ".join(w["text"] for w in val_line if w["x0"] >= num_start_x - 1)
+                    m_num = re.match(
+                        r"(\d+[.,]\d+)\s*/\s*(\d+[.,]?\d*)\s+"
+                        r"(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+"
+                        r"(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+"
+                        r"(\d+[.,]\d+)\s+(\d+[.,]\d+)\s+(\d+[.,]\d+)",
+                        num_str,
+                    )
+                    if not m_num:
+                        if matched_sec and header_y > val_line[0]["top"]:
+                            section = matched_sec
+                        continue
+
+                    kcal = parse_br_num(m_num.group(1))
+                    carbs = parse_br_num(m_num.group(3))
+                    prot = parse_br_num(m_num.group(6))
+                    fat = parse_br_num(m_num.group(7))
+                    sodium = parse_br_num(m_num.group(11))
+
+                    name, serving, extra_desc = extract_giraffas_name_and_serving(name_raw, section)
+
+                    # Categorize & attach official PDF notes
+                    note_parts = []
+                    if extra_desc:
+                        note_parts.append(extra_desc)
+
+                    if section in ("TRADICIONAIS", "BRASILEIRÃO", "BRASIL", "BRASILEIRINHO", "CHURRASCOS"):
+                        cat = "principal"
+                        note_parts.append("Apenas a proteína (sem acompanhamentos)")
+                    elif section == "ESTROGONOFE E PARMEGIANA":
+                        cat = "principal"
+                        note_parts.append("Apenas proteína e molho/queijo (sem acompanhamentos)")
+                    elif section in ("DO TAMANHO DA SUA FOME", "BURGER E CHICKEN"):
+                        cat = "principal"
+                        note_parts.append("Sanduíche calculado sem molho")
+                    elif section == "VEGETARIANO":
+                        cat = "principal"
+                        if "SALADA" not in name.upper() and "CROC" not in name.upper() and "PARMEGIANA" not in name.upper():
+                            note_parts.append("Apenas a proteína (sem acompanhamentos)")
+                    elif section == "SALADAS":
+                        if "MOLHO" in name.upper() and not name.upper().startswith("SALADA"):
+                            cat = "molho"
+                        else:
+                            cat = "principal"
+                            if any(k in name.upper() for k in ("TILÁPIA", "ISCAS")):
+                                note_parts.append("Apenas a proteína da salada")
+                    elif section == "GIRAPRATO":
+                        if any(k in name.upper() for k in ("TIRINHAS", "BIFFINHO", "CUBINHOS")):
+                            cat = "principal"
+                            note_parts.append("Giraprato · apenas a proteína")
+                        else:
+                            cat = "acompanhamento"
+                    elif section == "PARA COMPARTILHAR":
+                        if "GIRABOX" in name.upper():
+                            cat = "principal"
+                            note_parts.append("Porção para compartilhar")
+                        elif any(k in name.upper() for k in ("FEIJÃO", "POLENTA", "MANDIOCA", "BATATA FRITA")):
+                            cat = "acompanhamento"
+                        else:
+                            cat = "principal"
+                            note_parts.append("Porção para compartilhar")
+                    elif section == "HAPPY HOUR":
+                        if any(k in name.upper() for k in ("MAIONESE", "MOLHO")):
+                            cat = "molho"
+                        elif "CANOA" in name.upper():
+                            cat = "principal"
+                            note_parts.append("Porção Happy Hour")
+                        elif any(k in name.upper() for k in ("BATATA", "POLENTA", "MANDIOCA")):
+                            cat = "acompanhamento"
+                        else:
+                            cat = "principal"
+                            note_parts.append("Porção Happy Hour")
+                    elif section == "ACOMPANHAMENTOS E MOLHOS":
+                        if name.upper().startswith("MOLHO"):
+                            cat = "molho"
+                        else:
+                            cat = "acompanhamento"
+                    elif section == "MOLHOS À ESCOLHA DO CLIENTE":
+                        cat = "molho"
+                    elif section == "ADICIONAIS":
+                        if "MOLHO" in name.upper():
+                            cat = "molho"
+                        else:
+                            cat = "ingrediente"
+                            note_parts.append("Adicional individual")
+                    elif section in ("SOBREMESAS", "MILK-SHAKE"):
+                        cat = "sobremesa"
+                    elif section == "BEBIDAS":
+                        cat = "bebida"
+                    else:
+                        cat = "principal"
+
+                    raw_items.append({
+                        "chain": "giraffas",
+                        "name": name,
+                        "category": cat,
+                        "section": title_section_pt(section),
+                        "serving": serving,
+                        "calories": clean_num(kcal),
+                        "protein_g": clean_num(prot),
+                        "carbs_g": clean_num(carbs),
+                        "fat_g": clean_num(fat),
+                        "sodium_mg": clean_num(sodium),
+                        "protein_per_100_kcal": calc_ratio(prot, kcal),
+                        "note": " · ".join(note_parts) if note_parts else None,
+                    })
+
+                    if matched_sec and header_y > val_line[0]["top"]:
+                        section = matched_sec
+
+    # Deduplicate exact repeats across Giraffas PDF sections (prefer main/canonical section order)
+    # Example: "Molho Defumado 40 g" appears 4x, "Picanha Fatiada 150 g" appears 2x, etc.
+    seen: dict[tuple[str, str, Any, Any], dict[str, Any]] = {}
+    deduped: list[dict[str, Any]] = []
+    # Normalize minor spelling variants of the same repeated item in Giraffas PDF
+    for it in raw_items:
+        norm_name = slugify(
+            re.sub(r"\b(adicional|de|especial|porcao|giraprato|pc)\b", "", it["name"], flags=re.I)
+        )
+        # Keep distinct if same serving/macros but genuinely different item (e.g. Bife Ancho 150g vs Picanha Fatiada 150g)
+        key = (slugify(it["name"]), it["serving"], it["calories"], it["protein_g"])
+        # Also collapse exact same macro+serving repeats like "Adicional Cheddar 40 g" / "Adicional de Cheddar 40 g" / "Molho Cheddar 40 g"
+        if key in seen:
+            continue
+        # Collapse "Adicional Cheddar" vs "Adicional de Cheddar"
+        if it["name"] == "Adicional Cheddar" and it["serving"] == "40 g":
+            continue
+        # Collapse "Maionese Caseira 40 g" (Happy Hour) if "Maionese Especial Caseira 40 g" already or vice versa
+        if it["name"] == "Maionese Caseira" and it["serving"] == "40 g":
+            continue
+        seen[key] = it
+        deduped.append(it)
+    return deduped
+
+
+# ---------------------------------------------------------------------------
+# 4. BOB'S (from official bobs.com.br nutrition PNG OCR)
+# ---------------------------------------------------------------------------
+BOBS_BADGE_WORDS = ("alto", "sodio", "sódio", "gordura", "saturada", "acucar", "açúcar", "adicionado")
+BOBS_DRINK_NAMES = {
+    "café com leite",
+    "café curto",
+    "café longo",
+    "cappuccino",
+    "chocolate quente",
+    "macchiato",
+    "mocaccino",
+    "latte",
+}
+
+
+def parse_bobs_ocr(ocr_json_path: Path) -> list[dict[str, Any]]:
+    raw = json.loads(ocr_json_path.read_text(encoding="utf-8"))
+    items: list[dict[str, Any]] = []
+
+    def pnum(s: str) -> float | None:
+        s = re.sub(r"[^0-9.,]", "", s.strip().replace(" ", ""))
+        if not s:
+            return None
+        if "," in s and "." in s:
+            s = s.replace(".", "").replace(",", ".")
+        elif "," in s:
+            s = s.replace(",", ".")
+        elif re.match(r"^\d{1,3}(\.\d{3})+$", s):
+            s = s.replace(".", "")
+        try:
+            return float(s)
+        except ValueError:
+            return None
+
+    for entry in raw:
+        lines = entry["ocr"]
+        rows: list[list[dict[str, Any]]] = []
+        for tok in sorted(lines, key=lambda t: (t["y"], t["x"])):
+            placed = False
+            for r in rows:
+                if abs(tok["y"] - r[0]["y"]) <= 11:
+                    r.append(tok)
+                    placed = True
+                    break
+            if not placed:
+                rows.append([tok])
+        for r in rows:
+            r.sort(key=lambda t: t["x"])
+
+        porcao_line = None
+        col_headers = None
+        kcal_row = prot_row = carb_row = fat_row = sod_row = None
+
+        for r in rows:
+            clean_r = [
+                t
+                for t in r
+                if not any(
+                    bw in t["text"].lower().replace("ç", "c").replace("ú", "u").replace("ó", "o").replace("á", "a")
+                    for bw in BOBS_BADGE_WORDS
+                )
+            ]
+            joined = " ".join(t["text"] for t in r)
+            low = (
+                joined.lower()
+                .replace("ç", "c")
+                .replace("ã", "a")
+                .replace("í", "i")
+                .replace("é", "e")
+                .replace("ó", "o")
+            )
+            low_ns = low.replace(" ", "")
+            if re.search(r"porc[a-z]*:", low) and porcao_line is None:
+                porcao_line = joined
+            if "%vd" in low_ns and ("100" in low_ns or len(clean_r) >= 2) and col_headers is None:
+                col_headers = clean_r
+            if "valor" in low and ("energ" in low or "kcal" in low) and kcal_row is None:
+                kcal_row = r
+            if "prote" in low and prot_row is None:
+                prot_row = r
+            if "carboidrato" in low and carb_row is None:
+                carb_row = r
+            if "gorduras" in low and "totai" in low and fat_row is None:
+                fat_row = r
+            if "sodio" in low and "alto" not in low and sod_row is None and r[0]["x"] < 120:
+                sod_row = r
+
+        assert col_headers and kcal_row and prot_row, f"Failed OCR structure on {entry['path']}"
+        vd_tok = [t for t in col_headers if "%vd" in t["text"].lower().replace(" ", "")]
+        data_cols = [t for t in col_headers if t not in vd_tok]
+        all_cols = data_cols + vd_tok
+
+        def read_row_cols(row: list[dict[str, Any]] | None) -> dict[int, float]:
+            if not row:
+                return {}
+            min_col_x = min(c["x"] for c in all_cols) - 45
+            vals: dict[int, float] = {}
+            for t in row:
+                if t["x"] < min_col_x:
+                    continue
+                v = pnum(t["text"])
+                if v is None:
+                    continue
+                nearest = min(range(len(all_cols)), key=lambda i: abs(t["x"] - all_cols[i]["x"]))
+                vals[nearest] = v
+            return vals
+
+        p_idx = 1 if len(data_cols) == 2 else 0
+        serving_hdr = data_cols[p_idx]["text"]
+        kcal = read_row_cols(kcal_row).get(p_idx)
+        prot = read_row_cols(prot_row).get(p_idx)
+        carbs = read_row_cols(carb_row).get(p_idx)
+        fat = read_row_cols(fat_row).get(p_idx)
+        sod = read_row_cols(sod_row).get(p_idx)
+
+        name = html.unescape(entry["name"]).strip()
+        serving = re.sub(r"(\d)\s*(g|ml)\b", lambda m: f"{m.group(1)} {m.group(2).lower()}", serving_hdr.strip(), flags=re.I)
+
+        note = None
+        if porcao_line:
+            m_u = re.search(r"\(([^)]+)\)", porcao_line)
+            if m_u:
+                u = m_u.group(1).strip()
+                u = re.sub(r"(\d)(unidade|copo|da)", r"\1 \2", u, flags=re.I)
+                u = re.sub(r"porc[aã]o", "porção", u, flags=re.I)
+                if len(data_cols) == 1 and serving == "100 g":
+                    note = f"Valores oficiais por 100 g ({u})"
+                else:
+                    serving = f"{serving} ({u})"
+        if len(data_cols) == 1 and serving == "100 g" and not note:
+            note = "Valores oficiais por 100 g (referência ANVISA)"
+
+        raw_cat = entry["category"]
+        if raw_cat == "sanduiches":
+            cat = "principal"
+            sec_label = "Sanduíches"
+        elif raw_cat == "acompanhamentos":
+            cat = "acompanhamento"
+            sec_label = "Acompanhamentos"
+        elif raw_cat == "bobs-refresh":
+            cat = "bebida"
+            sec_label = "Bob's Refresh"
+        elif raw_cat == "sobremesas":
+            cat = "sobremesa"
+            sec_label = "Sobremesas"
+        elif raw_cat == "cafe-da-manha":
+            sec_label = "Café da Manhã"
+            if name.lower() in BOBS_DRINK_NAMES:
+                cat = "bebida"
+            elif "pão de queijo" in name.lower():
+                cat = "acompanhamento"
+            else:
+                cat = "principal"
+        else:
+            cat = "principal"
+            sec_label = title_pt(raw_cat)
+
+        items.append({
+            "chain": "bobs",
+            "name": name,
+            "category": cat,
+            "section": sec_label,
+            "serving": serving,
+            "calories": clean_num(kcal),
+            "protein_g": clean_num(prot),
+            "carbs_g": clean_num(carbs),
+            "fat_g": clean_num(fat),
+            "sodium_mg": clean_num(sod),
+            "protein_per_100_kcal": calc_ratio(prot, kcal),
+            "note": note,
+        })
+    return items
+
+
+# ---------------------------------------------------------------------------
+# 5. HABIB'S (official tb_nutri.pdf — Dezembro 2026)
+# ---------------------------------------------------------------------------
+def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
+    cols = [(0, 205), (205, 390), (390, 595.3)]
+    rows = [(100, 345), (345, 575), (575, 835)]
+
+    raw_items: list[dict[str, Any]] = []
+    with pdfplumber.open(pdf_path) as pdf:
+        for pno in list(range(2, 13)) + list(range(14, len(pdf.pages) + 1)):
+            p = pdf.pages[pno - 1]
+            for y0, y1 in rows:
+                for x0, x1 in cols:
+                    crop = p.crop((x0, y0, min(x1, p.width), min(y1, p.height)))
+                    txt = (crop.extract_text() or "").strip()
+                    if not txt or ("Valor energético" not in txt and "Valor Energético" not in txt):
+                        continue
+
+                    lines = [l.strip() for l in txt.splitlines() if l.strip()]
+                    name_lines: list[str] = []
+                    porcao_line = ""
+                    hdr_lines: list[str] = []
+                    kcal_line = prot_line = carb_line = fat_line = sod_line = ""
+                    in_table = False
+
+                    for l in lines:
+                        if "Percentual de valores diários" in l or re.match(
+                            r"^(TABELA NUTRICIONAL|DEZEMBRO\s+\d{4}|\d+)$", l, re.I
+                        ):
+                            continue
+                        if not in_table and re.search(
+                            r"Informa[çc][ãa]o Nutricional|^Por[çc][ãa]o\s*(de|:)", l, re.I
+                        ):
+                            in_table = True
+                            if re.search(r"Por[çc][ãa]o", l, re.I):
+                                porcao_line = l
+                            continue
+                        if not in_table:
+                            if re.search(
+                                r"^(NÃO\s+)?CONT[ÉE]M\s+(GL[ÚU]TEN|LACTOSE|FENIL)|^AL[ÉE]RGICOS", l, re.I
+                            ):
+                                continue
+                            # Strip trailing inline allergen suffix like ": CONTÉM GLÚTEN - CONTÉM LACTOSE"
+                            cleaned_l = re.sub(
+                                r":\s*(?:NÃO\s+)?CONT[ÉE]M\s+(?:GL[ÚU]TEN|LACTOSE).*$", "", l, flags=re.I
+                            ).strip()
+                            if cleaned_l:
+                                name_lines.append(cleaned_l)
+                        else:
+                            if re.search(r"^Por[çc][ãa]o", l, re.I) and not porcao_line:
+                                porcao_line = l
+                            elif not kcal_line and (
+                                "%VD" in l.upper() or re.match(r"^\d+(?:[.,]\d+)?\s*(g|ml)\b", l, re.I)
+                            ):
+                                hdr_lines.append(l)
+                            elif re.search(r"Valor\s+energ[ée]tico", l, re.I) and not kcal_line:
+                                kcal_line = l
+                            elif re.search(r"^Prote[íi]nas", l, re.I) and not prot_line:
+                                prot_line = l
+                            elif re.search(r"^Carboidratos", l, re.I) and not carb_line:
+                                carb_line = l
+                            elif re.search(r"^Gorduras\s+totais", l, re.I) and not fat_line:
+                                fat_line = l
+                            elif re.search(r"^S[óo]dio", l, re.I) and not sod_line:
+                                sod_line = l
+
+                    raw_name = re.sub(r"\s+", " ", " ".join(name_lines)).strip(" :*")
+                    raw_name = raw_name.replace("BAUNILHACOM", "BAUNILHA COM")
+                    raw_name = raw_name.replace("CHEDDAR*", "CHEDDAR")
+                    if not raw_name:
+                        continue
+
+                    hdr_joined = " ".join(hdr_lines)
+                    col_tokens = re.findall(r"\d+(?:[.,]\d+)?\s*(?:g|ml)", hdr_joined, re.I)
+
+                    m_por = re.search(
+                        r"Por[çc][ãa]o(?:\s+de|\s*:)\s*([\d,.]+\s*(?:g|ml)(?:\s*\([^)]+\))?)",
+                        porcao_line,
+                        re.I,
+                    )
+                    serving = m_por.group(1).strip() if m_por else (col_tokens[-1] if col_tokens else "1 porção")
+                    serving = re.sub(r"\(\s+", "(", serving)
+                    serving = re.sub(r"\s+\)", ")", serving)
+                    serving = re.sub(r"(\d)\s*(g|ml)\b", lambda m: f"{m.group(1)} {m.group(2).lower()}", serving, flags=re.I)
+
+                    if len(col_tokens) >= 2:
+                        p_idx = 1
+                    elif len(col_tokens) == 1 or "Quantidade por porção" in hdr_joined:
+                        p_idx = 0
+                    else:
+                        continue
+
+                    def get_val(line: str, idx: int, is_kcal: bool = False) -> float | None:
+                        if not line:
+                            return None
+                        if is_kcal and "kcal" in line.lower() and "(kcal)" not in line.lower():
+                            m = re.search(r"(\d+(?:[.,]\d+)?)\s*kcal", line, re.I)
+                            return parse_br_num(m.group(1)) if m else None
+                        if not is_kcal and "(" not in line:
+                            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:g|mg)", line, re.I)
+                            return parse_br_num(m.group(1)) if m else None
+                        tail = re.sub(r"^.*?\((?:kcal|g|mg)\)\s*", "", line, flags=re.I)
+                        nums = re.findall(r"\d+(?:[.,]\d+)?", tail)
+                        return parse_br_num(nums[idx]) if idx < len(nums) else None
+
+                    kcal = get_val(kcal_line, p_idx, is_kcal=True)
+                    prot = get_val(prot_line, p_idx)
+                    carbs = get_val(carb_line, p_idx)
+                    fat = get_val(fat_line, p_idx)
+                    sod = get_val(sod_line, p_idx)
+                    if kcal is None or prot is None:
+                        continue
+
+                    up = raw_name.upper()
+                    note = None
+                    if len(col_tokens) == 1 and col_tokens[0].lower().startswith("100"):
+                        # Keep clean serving weight and put fractional unit into note (like Bob's)
+                        m_sp = re.match(r"^([\d,.]+\s*(?:g|ml))\s*\(([^)]+)\)$", serving, re.I)
+                        if m_sp and ("/" in m_sp.group(2) or "fatia" in m_sp.group(2).lower()):
+                            serving = m_sp.group(1)
+                            note = f"Valores oficiais por {m_sp.group(1)} ({m_sp.group(2)})"
+                        elif serving.lower().startswith("100"):
+                            note = f"Valores oficiais por {serving} (referência ANVISA)"
+
+                    # Categorize & assign official section
+                    if pno >= 14:
+                        cat = "sobremesa"
+                        if pno <= 18 and "CREMOSÍSSIMO" not in up:
+                            sec = "Sobremesas Soft"
+                        elif pno <= 21 and "VELOSA" not in up:
+                            sec = "Sorvetes Cremosíssimo"
+                        elif "VELOSA" in up or "TAÇA" in up:
+                            sec = "Sorvetes Velosa"
+                        else:
+                            sec = "Extras de Sorvete"
+                    elif any(k in up for k in ("CAIPIRINHA", "CHÁ MATE", "CHOPP", "SUCO DE")):
+                        cat = "bebida"
+                        sec = "Bebidas"
+                    elif any(k in up for k in ("CAFÉ", "CAPPUCCINO", "CHOCOLATTO", "LATTE MACCHIATO")):
+                        cat = "bebida"
+                        sec = "Café"
+                    elif any(
+                        k in up
+                        for k in (
+                            "DONUTS",
+                            "BANOFFEE",
+                            "CHOCOLATE",
+                            "M&M",
+                            "BATON",
+                            "DOCE DE LEITE",
+                            "MINICHURRO",
+                            "PASTEL DE BELÉM",
+                            "PETIT GATEAU",
+                            "TORTA CROCANTE",
+                            "TAÇA",
+                            "SORVETE",
+                        )
+                    ):
+                        cat = "sobremesa"
+                        sec = "Sorvetes Velosa" if "VELOSA" in up else "Sobremesas"
+                    elif any(k in up for k in ("BATATA", "ARROZ BRANCO", "BABAGANUCHE", "COALHADA SECA", "COUVERT ÁRABE", "HOMUS", "MINIPÃO SÍRIO", "TABULE")):
+                        cat = "acompanhamento"
+                        sec = "Pratos Árabes" if pno >= 6 else ("Pratos" if pno == 5 else "Salgados")
+                    elif any(k in up for k in ("BIB’SFIHA", "BIB'SFIHA", "MINIKIBE", "PASTEL DE", "KIBE")):
+                        cat = "principal"
+                        sec = "Salgados"
+                    elif any(k in up for k in ("BEIRUTE", "GENIUS")):
+                        cat = "principal"
+                        sec = "Sanduíches"
+                    elif "PIZZA" in up:
+                        cat = "principal"
+                        sec = "Pizzas"
+                    elif any(k in up for k in ("KAFTA", "PRATO VERÃO", "SALADA FATUCHE")):
+                        cat = "principal"
+                        sec = "Pratos Árabes"
+                    else:
+                        cat = "principal"
+                        sec = "Pratos"
+
+                    name = title_pt(raw_name)
+                    # Fix specific brand casings
+                    name = (
+                        name.replace("Bib’sfiha", "Bib'sfiha")
+                        .replace("Bib'sfiha", "Bib'sfiha")
+                        .replace("M&m’s®", "M&M's®")
+                        .replace("M&m's®", "M&M's®")
+                        .replace("Habib’s", "Habib's")
+                        .replace("3 Corações", "3 Corações")
+                        .replace("Petit Gateau", "Petit Gâteau")
+                    )
+
+                    raw_items.append({
+                        "chain": "habibs",
+                        "name": name,
+                        "category": cat,
+                        "section": sec,
+                        "serving": serving,
+                        "calories": clean_num(kcal),
+                        "protein_g": clean_num(prot),
+                        "carbs_g": clean_num(carbs),
+                        "fat_g": clean_num(fat),
+                        "sodium_mg": clean_num(sod),
+                        "protein_per_100_kcal": calc_ratio(prot, kcal),
+                        "note": note,
+                    })
+
+    # Deduplicate exact repeats between main section (pages 8-10) and dessert appendix (pages 21-23)
+    seen: set[tuple[str, str, Any, Any]] = set()
+    deduped: list[dict[str, Any]] = []
+    for it in raw_items:
+        key = (slugify(it["name"]), it["serving"].split("(")[0].strip(), it["calories"], it["protein_g"])
+        if key in seen:
+            continue
+        seen.add(key)
+        deduped.append(it)
+
+    # Disambiguate items with identical display names but different portion sizes (e.g. Batata Frita 50g / 100g / 120g)
+    name_counts: dict[str, int] = {}
+    for it in deduped:
+        name_counts[it["name"]] = name_counts.get(it["name"], 0) + 1
+    for it in deduped:
+        if name_counts[it["name"]] > 1:
+            short_srv = it["serving"].split("(")[0].strip()
+            if short_srv.lower() not in it["name"].lower():
+                it["name"] = f"{it['name']} ({short_srv})"
+
+    return deduped
+
+
+# ---------------------------------------------------------------------------
+# 6. MCDONALD'S BRASIL (official api-middleware-mcd.mcdonaldscupones.com BR JSON)
+# ---------------------------------------------------------------------------
+MCD_CAT_ORDER = [
+    "Sanduíches de Carne Bovina",
+    "Família Tasty",
+    "Sanduíches de Frango",
+    "Méqui 1000",
+    "Acompanhamentos",
+    "Café da Manhã",
+    "McCafé",
+    "Sobremesas",
+    "Bebidas Frias",
+    "Bebidas Quentes",
+    "McLanche Feliz",
+    "Lançamentos",
+]
+
+
+def parse_mcdonalds(json_path: Path) -> list[dict[str, Any]]:
+    raw = json.loads(json_path.read_text(encoding="utf-8"))
+    seen_exact: set[tuple[str, float, float]] = set()
+    items: list[dict[str, Any]] = []
+
+    for section in MCD_CAT_ORDER:
+        bucket = raw.get(section)
+        if not isinstance(bucket, dict):
+            continue
+        for row in bucket.get("data") or []:
+            if row.get("country") and str(row.get("country")).upper() != "BR":
+                continue
+            name = re.sub(r"\s+", " ", str(row.get("name") or "")).strip()
+            if not name:
+                continue
+
+            kcal = parse_br_num(row.get("calories"))
+            prot = parse_br_num(row.get("proteins"))
+            if kcal is None or prot is None:
+                continue
+
+            carbs = parse_br_num(row.get("carbohydrates"))
+            fat = parse_br_num(row.get("lipids"))
+            sod = parse_br_num(row.get("sodium"))
+
+            exact_key = (name.lower(), kcal, prot)
+            if exact_key in seen_exact:
+                continue
+            seen_exact.add(exact_key)
+
+            up = name.upper()
+            note = None
+
+            if section in ("Sanduíches de Carne Bovina", "Família Tasty", "Sanduíches de Frango"):
+                cat = "principal"
+            elif section == "Méqui 1000":
+                if "SUPERMC" in up:
+                    cat = "principal"
+                    note = "Exclusivo da loja Méqui 1000 (Av. Paulista, 1811, São Paulo)"
+                elif "SALAD" in up:
+                    cat = "acompanhamento"
+                    note = "Méqui 1000 (Av. Paulista, São Paulo)"
+                else:
+                    cat = "sobremesa"
+                    note = "Méqui 1000 (Av. Paulista, São Paulo)"
+            elif section == "Acompanhamentos":
+                if "SALADA MIX" in up:
+                    cat = "principal"
+                elif any(k in up for k in ("MOLHO", "KETCHUP", "MOSTARDA", "PISCININHA")):
+                    cat = "molho"
+                else:
+                    cat = "acompanhamento"
+            elif section == "Café da Manhã":
+                if any(k in up for k in ("CAFÉ", "CAPUCCINO", "CAPPUCCINO", "CHOCOLATE QUENTE")):
+                    cat = "bebida"
+                elif "PÃO DE QUEIJO" in up:
+                    cat = "acompanhamento"
+                else:
+                    cat = "principal"
+            elif section == "McCafé":
+                if any(k in up for k in ("PANINI", "FOLHADO")):
+                    cat = "principal"
+                elif "PÃO DE QUEIJO" in up:
+                    cat = "acompanhamento"
+                elif any(k in up for k in ("COOKIE", "CROISSANT", "MCSHAKE", "AFFOGATO")):
+                    cat = "sobremesa"
+                else:
+                    cat = "bebida"
+            elif section == "Sobremesas":
+                cat = "sobremesa"
+            elif section in ("Bebidas Frias", "Bebidas Quentes"):
+                cat = "bebida"
+            elif section == "McLanche Feliz":
+                if any(k in up for k in ("HAMBURGER", "CHEESEBURGER")):
+                    cat = "principal"
+                elif any(k in up for k in ("NUGGETS", "MCFRITAS", "TOMATINHO")):
+                    cat = "acompanhamento"
+                elif any(k in up for k in ("ÁGUA", "DEL VALLE", "SUCO")):
+                    cat = "bebida"
+                else:
+                    cat = "sobremesa"
+            else:
+                # Lançamentos (only non-duplicates reach here, if any)
+                cat = "principal"
+
+            items.append({
+                "chain": "mcdonalds",
+                "name": name,
+                "category": cat,
+                "section": section,
+                "serving": "Por porção",
+                "calories": clean_num(kcal),
+                "protein_g": clean_num(prot),
+                "carbs_g": clean_num(carbs),
+                "fat_g": clean_num(fat),
+                "sodium_mg": clean_num(sod),
+                "protein_per_100_kcal": calc_ratio(prot, kcal),
+                "note": note,
+            })
+
+    # Disambiguate items sharing the same name across sections with distinct official nutrition
+    name_counts: dict[str, int] = {}
+    for it in items:
+        name_counts[it["name"].lower()] = name_counts.get(it["name"].lower(), 0) + 1
+    for it in items:
+        if name_counts[it["name"].lower()] > 1 and it["section"] in ("McLanche Feliz", "McCafé", "Méqui 1000"):
+            it["name"] = f"{it['name']} ({it['section']})"
+
+    return items
+
+
+def assign_unique_ids(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    used: dict[str, int] = {}
+    out = []
+    for it in items:
+        base = f"{it['chain']}-{slugify(it['name'])}"
+        if base in used:
+            # Disambiguate by serving size first
+            cand = f"{base}-{slugify(it['serving'].split('(')[0])}"
+            if cand in used:
+                used[base] += 1
+                cand = f"{cand}-{used[base]}"
+            else:
+                used[cand] = 1
+            item_id = cand
+        else:
+            used[base] = 1
+            item_id = base
+        out.append({"id": item_id, **it})
+    return out
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Gera public/data/menu.json para o fastfood-bench.")
+    parser.add_argument("--bk-pdf", type=Path, required=True)
+    parser.add_argument("--subway-pdf", type=Path, required=True)
+    parser.add_argument("--giraffas-pdf", type=Path, required=True)
+    parser.add_argument("--bobs-ocr", type=Path, required=True)
+    parser.add_argument("--habibs-pdf", type=Path, default=None)
+    parser.add_argument("--mcdonalds-json", type=Path, default=None)
+    parser.add_argument("--out", type=Path, default=Path("public/data/menu.json"))
+    args = parser.parse_args()
+
+    all_items: list[dict[str, Any]] = []
+    if args.mcdonalds_json:
+        all_items.extend(parse_mcdonalds(args.mcdonalds_json))
+    if args.habibs_pdf:
+        all_items.extend(parse_habibs(args.habibs_pdf))
+    all_items.extend(parse_burger_king(args.bk_pdf))
+    all_items.extend(parse_bobs_ocr(args.bobs_ocr))
+    all_items.extend(parse_subway(args.subway_pdf))
+    all_items.extend(parse_giraffas(args.giraffas_pdf))
+
+    all_items = assign_unique_ids(all_items)
+
+    # Sort canonically by protein_per_100_kcal descending (nulls last), then protein_g desc, then name
+    all_items.sort(
+        key=lambda x: (
+            x["protein_per_100_kcal"] is None,
+            -(x["protein_per_100_kcal"] or 0.0),
+            -(x["protein_g"] or 0.0),
+            x["name"],
+        )
+    )
+
+    counts: dict[str, int] = {}
+    for it in all_items:
+        counts[it["chain"]] = counts.get(it["chain"], 0) + 1
+
+    chains_out = []
+    for cid in ["mcdonalds", "habibs", "burger-king", "bobs", "subway", "giraffas"]:
+        meta = dict(SOURCES[cid])
+        meta["item_count"] = counts.get(cid, 0)
+        chains_out.append(meta)
+
+    payload = {
+        "name": "fastfood-bench",
+        "description": (
+            "Ranking de proteína por caloria (gramas de proteína a cada 100 kcal) "
+            "das principais redes de fast food em São Paulo, Brasil."
+        ),
+        "city": "São Paulo, Brasil",
+        "metric": "protein_per_100_kcal",
+        "unit": "g de proteína por 100 kcal",
+        "generated_at": TODAY,
+        "categories": CATEGORIES,
+        "chains": chains_out,
+        "item_count": len(all_items),
+        "items": all_items,
+    }
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+    print(f"Wrote {args.out} ({len(all_items)} items across {len(chains_out)} chains)")
+    for c in chains_out:
+        print(f"  {c['name']:14s} [{c['status']:7s}]: {c['item_count']:3d} itens")
+    print("\nBreakdown by category:")
+    for cat_id, cmeta in CATEGORIES.items():
+        n = sum(1 for x in all_items if x["category"] == cat_id)
+        print(f"  {cat_id:15s} (default={'ON ' if cmeta['default_included'] else 'OFF'}): {n:3d}")
+
+    print("\nTop 20 default view (principal + acompanhamento):")
+    def_items = [x for x in all_items if x["category"] in ("principal", "acompanhamento") and x["protein_per_100_kcal"] is not None]
+    for i, it in enumerate(def_items[:20], 1):
+        print(
+            f"  #{i:2d} | {it['protein_per_100_kcal']:5.2f} g/100kcal | {it['chain']:11s} | "
+            f"{it['name']:38s} | {it['serving']:14s} | {it['calories']:5} kcal | {it['protein_g']:4} g"
+        )
+
+
+if __name__ == "__main__":
+    main()

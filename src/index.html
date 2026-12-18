@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>fastfood-bench: proteína por caloria no fast food em São Paulo</title>
+  <meta name="description" content="Compare proteína por 100 kcal no McDonald's, Habib's, Burger King, Bob's, Subway e Giraffas em São Paulo usando as tabelas nutricionais oficiais.">
+  <meta name="theme-color" content="#0B6E4F">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="fastfood-bench: proteína por caloria no fast food em São Paulo">
+  <meta property="og:description" content="Marque as redes disponíveis perto de você e veja o ranking de gramas de proteína por 100 kcal com dados oficiais em JSON.">
+  <link rel="icon" href="./favicon.ico" sizes="any">
+  <link rel="icon" href="./favicon-32x32.png" type="image/png" sizes="32x32">
+  <link rel="icon" href="./favicon-192x192.png" type="image/png" sizes="192x192">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="promo">
+    <div class="wrap promo-inner">
+      <div class="promo-left">
+        <strong>São Paulo · Fast food</strong>
+        <span id="promo-summary">Carregando cardápio oficial...</span>
+      </div>
+      <a class="promo-link" href="#dados">JSON aberto</a>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="#topo" aria-label="fastfood-bench início">
+        <img src="./icon.png" alt="" width="36" height="36">
+        <span>fastfood-bench</span>
+      </a>
+      <nav class="nav" aria-label="Seções">
+        <a href="#redes">Redes</a>
+        <a href="#ranking">Ranking</a>
+        <a href="#dados">Dados JSON</a>
+        <a href="#fontes">Fontes</a>
+      </nav>
+      <a class="btn btn-sm top-cta" href="./data/menu.json" download="fastfood-bench-menu.json">Baixar JSON</a>
+    </div>
+  </header>
+
+  <main id="topo">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">Inspirado no TacoBench · São Paulo</p>
+          <h1 id="hero-title">Mais proteína por caloria no fast food</h1>
+          <p class="hero-lede">
+            Marque as redes perto de você para ver quais itens têm mais gramas de proteína a cada 100 kcal,
+            com base nas tabelas nutricionais oficiais do Brasil.
+          </p>
+          <div class="hero-actions">
+            <a class="btn" href="#ranking">Ver ranking</a>
+            <a class="btn btn-line" href="#dados">Baixar dados JSON</a>
+          </div>
+        </div>
+
+        <aside class="spotlight" id="spotlight" aria-live="polite" aria-label="Melhor item atual">
+          <p class="spotlight-rank" id="hero-rank">Carregando...</p>
+          <div class="spotlight-chain" id="hero-chain"></div>
+          <h2 class="spotlight-name" id="hero-name">-</h2>
+          <p class="spotlight-meta" id="hero-meta"></p>
+          <div class="spotlight-stat">
+            <strong id="hero-ratio">-</strong>
+            <span>g de proteína / 100 kcal</span>
+          </div>
+          <div class="spotlight-bar-wrap" aria-hidden="true">
+            <div class="spotlight-bar" id="hero-bar"></div>
+          </div>
+          <p class="spotlight-share" id="hero-share"></p>
+          <p class="spotlight-note" id="hero-note" hidden></p>
+        </aside>
+      </div>
+    </section>
+
+    <section class="chains-section" id="redes" aria-labelledby="chains-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="chains-title">1. Quais redes você tem por perto?</h2>
+            <p class="section-sub">A seleção fica salva neste navegador.</p>
+          </div>
+          <div class="chain-bulk-actions">
+            <button type="button" class="chip-btn" id="btn-select-all">Todas</button>
+            <button type="button" class="chip-btn" id="btn-select-available">Só com dados</button>
+            <button type="button" class="chip-btn" id="btn-clear-chains">Limpar</button>
+          </div>
+        </div>
+
+        <div class="chain-grid" id="chain-grid" role="group" aria-label="Selecionar redes de fast food"></div>
+
+        <div class="blocked-banner" id="blocked-banner" hidden>
+          <strong>Aviso:</strong>
+          <span id="blocked-banner-text"></span>
+          <a href="#fontes">Ver fontes</a>.
+        </div>
+      </div>
+    </section>
+
+    <section class="board-section" id="ranking" aria-labelledby="ranking-title">
+      <div class="wrap">
+        <div class="section-head">
+          <div>
+            <h2 id="ranking-title">2. Ranking de proteína por caloria</h2>
+            <p class="section-sub" id="results-summary" aria-live="polite">Carregando itens...</p>
+          </div>
+        </div>
+
+        <div class="controls-panel">
+          <div class="control-row">
+            <div class="filter-group" role="group" aria-label="Categorias incluídas">
+              <span class="control-label">Categorias:</span>
+              <button type="button" class="toggle-chip" data-toggle="includeMains" aria-pressed="true">
+                Sanduíches e Pratos <span class="count-pill" data-cat-count="principal">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeSides" aria-pressed="true">
+                Acompanhamentos <span class="count-pill" data-cat-count="acompanhamento">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeDrinks" aria-pressed="false">
+                + Bebidas <span class="count-pill" data-cat-count="bebida">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeSauces" aria-pressed="false">
+                + Molhos <span class="count-pill" data-cat-count="molho">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeDesserts" aria-pressed="false">
+                + Sobremesas <span class="count-pill" data-cat-count="sobremesa">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
+                + Adicionais/Ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="control-row control-inputs">
+            <label class="field search-field">
+              <span class="control-label">Buscar item</span>
+              <input type="search" id="search-input" placeholder="Ex.: frango, picanha, whopper, kibe, tilápia" autocomplete="off">
+            </label>
+
+            <label class="field">
+              <span class="control-label">Ordenar por</span>
+              <select id="sort-select"></select>
+            </label>
+
+            <label class="field">
+              <span class="control-label">Proteína mínima</span>
+              <select id="min-protein-select"></select>
+            </label>
+
+            <button type="button" class="chip-btn reset-btn" id="btn-reset-filters">Resetar filtros</button>
+          </div>
+        </div>
+
+        <div id="empty-state" class="empty-state" hidden>
+          <h3 id="empty-title">Nenhum item encontrado</h3>
+          <p id="empty-desc">Ajuste as redes ou os filtros selecionados para ver o ranking.</p>
+          <button type="button" class="btn btn-sm" id="btn-empty-recover">Restaurar redes com dados</button>
+        </div>
+
+        <div class="table-wrap" id="table-wrap">
+          <table class="rank-table" aria-label="Ranking de itens por proteína por 100 kcal">
+            <thead>
+              <tr>
+                <th scope="col" class="col-rank">#</th>
+                <th scope="col" class="col-chain">Rede</th>
+                <th scope="col" class="col-item">Item</th>
+                <th scope="col" class="col-serving">Porção</th>
+                <th scope="col" class="col-num">Calorias</th>
+                <th scope="col" class="col-num">Proteína</th>
+                <th scope="col" class="col-ratio">Proteína / 100 kcal</th>
+              </tr>
+            </thead>
+            <tbody id="rank-tbody"></tbody>
+          </table>
+        </div>
+
+        <div class="more-row" id="more-row" hidden>
+          <button type="button" class="btn btn-line" id="btn-more">Mostrar mais</button>
+          <button type="button" class="chip-btn" id="btn-show-all">Mostrar todos</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="api-section" id="dados" aria-labelledby="dados-title">
+      <div class="wrap">
+        <div class="api-card">
+          <div>
+            <p class="eyebrow">Dados abertos · Sem chave de API</p>
+            <h2 id="dados-title">Baixe ou use o JSON direto</h2>
+            <p class="section-sub">
+              O ranking roda inteiro no navegador a partir do arquivo estático
+              <code>/data/menu.json</code>, que traz os valores nutricionais verificados, as fontes oficiais e as datas de cada tabela.
+            </p>
+            <div class="api-actions">
+              <a class="btn" href="./data/menu.json" download="fastfood-bench-menu.json">Baixar menu.json</a>
+              <a class="btn btn-line" href="./data/menu.json" target="_blank" rel="noopener">Abrir no navegador</a>
+              <button type="button" class="chip-btn" id="btn-copy-curl">Copiar curl</button>
+            </div>
+          </div>
+
+          <div class="api-code-col">
+            <pre class="code-box"><code id="curl-snippet">curl -s https://protein.storopoli.com/data/menu.json | jq '.items[:5]'</code></pre>
+            <div class="api-stats" id="api-stats"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sources-section" id="fontes" aria-labelledby="fontes-title">
+      <div class="wrap">
+        <h2 id="fontes-title">Fontes e método</h2>
+        <div class="method-grid">
+          <div class="method-card">
+            <h3>Como a conta funciona</h3>
+            <p>
+              Cada item é ordenado por gramas de proteína a cada 100 kcal:
+              <code>(proteína_g ÷ calorias_kcal) × 100</code>. Como 1 g de proteína tem 4 kcal,
+              o teto teórico de proteína pura é 25 g por 100 kcal (100% das calorias vindas de proteína).
+            </p>
+            <p>
+              Por padrão, a lista mostra sanduíches, pratos e acompanhamentos. Bebidas, molhos,
+              sobremesas e adicionais/ingredientes avulsos ficam ocultos, mas você pode ativar cada grupo nos filtros acima.
+            </p>
+          </div>
+          <div class="method-card">
+            <h3>De onde vêm os dados</h3>
+            <p>
+              Todos os valores saem direto das tabelas e páginas nutricionais oficiais de cada rede no Brasil.
+              Nenhum número é estimado ou preenchido por fora.
+            </p>
+            <p>
+              Cada rede segue sua própria convenção de porção. O Giraffas lista muitos pratos apenas pela proteína
+              (sem acompanhamentos). O Bob's (nos sanduíches) e o Habib's (em pratos, pizzas e beirutes) reportam
+              por 100 g, seguindo o rótulo da ANVISA. O McDonald's publica os valores por porção sem informar o peso em gramas.
+              A proporção proteína por 100 kcal continua comparável, e a coluna Porção mostra a base exata de cada rede.
+            </p>
+          </div>
+        </div>
+
+        <h3 class="sources-subtitle">Status das 6 redes (São Paulo)</h3>
+        <div class="sources-grid" id="sources-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <p>
+        fastfood-bench · Inspirado no
+        <a href="https://tacobench.vercel.app/" target="_blank" rel="noopener">TacoBench</a> ·
+        Código e dados em
+        <a href="https://github.com/storopoli/fastfood-bench" target="_blank" rel="noopener">github.com/storopoli/fastfood-bench</a>
+      </p>
+      <p class="footer-fine">
+        Sem vínculo com as redes listadas.
+      </p>
+    </div>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

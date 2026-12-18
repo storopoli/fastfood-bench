@@ -1,0 +1,16 @@
+{
+  "name": "fastfood-bench",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ranking de proteína por caloria nas principais redes de fast food em São Paulo, Brasil.",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs",
+    "dev": "node scripts/build.mjs && node scripts/preview.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

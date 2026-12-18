@@ -1,0 +1,216 @@
+/**
+ * Pure ranking, filtering, search, formatting, and state persistence helpers
+ * for fastfood-bench. Zero DOM dependencies so it runs in both browser and Node tests.
+ */
+
+export const STORAGE_KEY = "fastfood-bench:v1:state";
+
+export const DEFAULT_INCLUDED_CATEGORIES = ["principal", "acompanhamento"];
+
+export const SORT_OPTIONS = [
+  { id: "ratio_desc", label: "Proteína / 100 kcal (maior)" },
+  { id: "protein_desc", label: "Proteína total (maior)" },
+  { id: "calories_asc", label: "Calorias (menor)" },
+  { id: "calories_desc", label: "Calorias (maior)" },
+  { id: "name_asc", label: "Nome (A a Z)" },
+];
+
+export const MIN_PROTEIN_OPTIONS = [
+  { value: 0, label: "Qualquer" },
+  { value: 10, label: "≥ 10 g" },
+  { value: 20, label: "≥ 20 g" },
+  { value: 30, label: "≥ 30 g" },
+];
+
+/**
+ * Remove diacritics and lowercase for Brazilian Portuguese search.
+ */
+export function normalizeText(value) {
+  return String(value ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+/**
+ * Compute grams of protein per 100 kcal. Returns null if calories <= 0 or missing.
+ */
+export function proteinPer100Kcal(item) {
+  const cal = Number(item?.calories);
+  const prot = Number(item?.protein_g);
+  if (!Number.isFinite(cal) || !Number.isFinite(prot) || cal <= 0) {
+    return null;
+  }
+  return Math.round((prot / cal) * 10000) / 100;
+}
+
+/**
+ * Percentage of calories coming from protein (4 kcal per gram of protein).
+ * Capped at 100% in case of label rounding.
+ */
+export function proteinCalorieShare(item) {
+  const ratio = proteinPer100Kcal(item);
+  if (ratio === null) return 0;
+  return Math.min(100, Math.round(ratio * 4));
+}
+
+/**
+ * Create default UI state given dataset chains.
+ */
+export function createDefaultState(chains) {
+  return {
+    selectedChains: chains.map((c) => c.id),
+    includeDrinks: false,
+    includeSauces: false,
+    includeDesserts: false,
+    includeIngredients: false,
+    includeSides: true,
+    includeMains: true,
+    sortBy: "ratio_desc",
+    minProtein: 0,
+    search: "",
+  };
+}
+
+/**
+ * Validate and merge a saved localStorage state with known chain IDs.
+ */
+export function sanitizeState(saved, chains) {
+  const defaults = createDefaultState(chains);
+  if (!saved || typeof saved !== "object") {
+    return defaults;
+  }
+  const validChainIds = new Set(chains.map((c) => c.id));
+  const selectedChains = Array.isArray(saved.selectedChains)
+    ? saved.selectedChains.filter((id) => validChainIds.has(id))
+    : defaults.selectedChains;
+
+  const validSorts = new Set(SORT_OPTIONS.map((o) => o.id));
+  const validMinProt = new Set(MIN_PROTEIN_OPTIONS.map((o) => o.value));
+
+  return {
+    selectedChains,
+    includeMains: typeof saved.includeMains === "boolean" ? saved.includeMains : defaults.includeMains,
+    includeSides: typeof saved.includeSides === "boolean" ? saved.includeSides : defaults.includeSides,
+    includeDrinks: typeof saved.includeDrinks === "boolean" ? saved.includeDrinks : defaults.includeDrinks,
+    includeSauces: typeof saved.includeSauces === "boolean" ? saved.includeSauces : defaults.includeSauces,
+    includeDesserts: typeof saved.includeDesserts === "boolean" ? saved.includeDesserts : defaults.includeDesserts,
+    includeIngredients:
+      typeof saved.includeIngredients === "boolean" ? saved.includeIngredients : defaults.includeIngredients,
+    sortBy: validSorts.has(saved.sortBy) ? saved.sortBy : defaults.sortBy,
+    minProtein: validMinProt.has(Number(saved.minProtein)) ? Number(saved.minProtein) : defaults.minProtein,
+    search: typeof saved.search === "string" ? saved.search : "",
+  };
+}
+
+/**
+ * Build active category set from UI state toggles.
+ */
+export function getActiveCategories(state) {
+  const active = new Set();
+  if (state.includeMains) active.add("principal");
+  if (state.includeSides) active.add("acompanhamento");
+  if (state.includeDrinks) active.add("bebida");
+  if (state.includeSauces) active.add("molho");
+  if (state.includeDesserts) active.add("sobremesa");
+  if (state.includeIngredients) active.add("ingrediente");
+  return active;
+}
+
+/**
+ * Filter and sort menu items according to the active UI state.
+ */
+export function filterAndRankItems(items, state, chainMap = {}) {
+  const selected = new Set(state.selectedChains);
+  const categories = getActiveCategories(state);
+  const query = normalizeText(state.search);
+  const queryTokens = query ? query.split(/\s+/).filter(Boolean) : [];
+  const minProt = Number(state.minProtein) || 0;
+
+  const filtered = [];
+  for (const item of items) {
+    if (!selected.has(item.chain)) continue;
+    if (!categories.has(item.category)) continue;
+    if ((Number(item.protein_g) || 0) < minProt) continue;
+
+    if (queryTokens.length > 0) {
+      const chainName = chainMap[item.chain]?.name ?? item.chain;
+      const haystack = normalizeText(
+        `${item.name} ${item.section ?? ""} ${item.note ?? ""} ${chainName}`
+      );
+      if (!queryTokens.every((tok) => haystack.includes(tok))) continue;
+    }
+
+    const ratio = proteinPer100Kcal(item);
+    filtered.push({
+      ...item,
+      protein_per_100_kcal: ratio,
+      protein_cal_share: proteinCalorieShare(item),
+    });
+  }
+
+  const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
+
+  filtered.sort((a, b) => {
+    switch (state.sortBy) {
+      case "protein_desc": {
+        const diff = (b.protein_g ?? -1) - (a.protein_g ?? -1);
+        if (diff !== 0) return diff;
+        return (b.protein_per_100_kcal ?? -1) - (a.protein_per_100_kcal ?? -1);
+      }
+      case "calories_asc": {
+        const diff = (a.calories ?? Infinity) - (b.calories ?? Infinity);
+        if (diff !== 0) return diff;
+        return (b.protein_g ?? -1) - (a.protein_g ?? -1);
+      }
+      case "calories_desc": {
+        const diff = (b.calories ?? -1) - (a.calories ?? -1);
+        if (diff !== 0) return diff;
+        return (b.protein_g ?? -1) - (a.protein_g ?? -1);
+      }
+      case "name_asc":
+        return collator.compare(a.name, b.name);
+      case "ratio_desc":
+      default: {
+        const aNull = a.protein_per_100_kcal === null;
+        const bNull = b.protein_per_100_kcal === null;
+        if (aNull !== bNull) return aNull ? 1 : -1;
+        const diff = (b.protein_per_100_kcal ?? -1) - (a.protein_per_100_kcal ?? -1);
+        if (diff !== 0) return diff;
+        const protDiff = (b.protein_g ?? -1) - (a.protein_g ?? -1);
+        if (protDiff !== 0) return protDiff;
+        return collator.compare(a.name, b.name);
+      }
+    }
+  });
+
+  return filtered;
+}
+
+const fmtInt = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+const fmtDec1 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: 1 });
+const fmtDec2 = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function formatKcal(v) {
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return "-";
+  const n = Number(v);
+  return Number.isInteger(n) ? fmtInt.format(n) : fmtDec1.format(n);
+}
+
+export function formatGrams(v) {
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return "-";
+  return `${fmtDec1.format(Number(v))} g`;
+}
+
+export function formatRatio(v) {
+  if (v === null || v === undefined || !Number.isFinite(Number(v))) return "-";
+  return fmtDec2.format(Number(v));
+}
+
+export function formatIsoDatePtBr(iso) {
+  if (!iso || typeof iso !== "string") return "-";
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return iso;
+  return `${m[3]}/${m[2]}/${m[1]}`;
+}
