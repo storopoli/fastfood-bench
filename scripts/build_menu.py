@@ -192,14 +192,15 @@ def sanitize_image_url(url: Any) -> str | None:
     if not u.startswith("https://"):
         return None
     parts = urllib.parse.urlsplit(u)
-    quoted_path = urllib.parse.quote(parts.path, safe="/$:%-_.,~()!*'@+")
+    clean_path = re.sub(r"/{2,}", "/", parts.path)
+    quoted_path = urllib.parse.quote(clean_path, safe="/$:%-_.,~()!*'@+")
     return urllib.parse.urlunsplit((parts.scheme, parts.netloc, quoted_path, parts.query, parts.fragment))
 
 
 def norm_match_key(text: str | None) -> str:
     s = unicodedata.normalize("NFD", text or "")
     s = "".join(c for c in s if unicodedata.category(c) != "Mn")
-    s = s.lower().replace("®", "")
+    s = s.lower().replace("®", "").replace("™", "")
     s = re.sub(r"[^a-z0-9]+", " ", s)
     return " ".join(s.split())
 
@@ -225,6 +226,139 @@ def attach_bobs_photos(items: list[dict[str, Any]], photos_path: Path) -> int:
             it["image_url"] = url
             matched += 1
     return matched
+
+
+BK_PHOTO_ALIASES = {
+    "chicken jr": "chicken junior",
+    "cheddar": "cheddar jr",
+    "bk chicken 4 unidades": "bk chicken",
+    "bk chicken 6 unidades": "bk chicken",
+    "bk chicken 10 unidades": "bk chicken",
+    "batata frita pequena": "batata frita",
+    "batata frita media": "batata frita",
+    "batata frita grande": "batata frita",
+    "bk balde de batatas": "balde de batata",
+    "onion rings media": "onion rings",
+    "onion rings grande": "onion rings",
+    "maionese bk": "sache de maionese",
+    "molho baconese": "sache de baconese",
+    "molho sabor cheddar": "molhao sabor cheddar",
+    "suco de laranja natural one": "suco natural one laranja",
+    "suco de uva natural one": "suco natural one uva",
+    "baldao de brownie": "balde de brownie",
+    "baldao de ovomaltine": "balde crocante",
+    "bk mix de ovomaltine": "bk mix crocante",
+    "shake especial crocante": "shake crocante",
+    "shake feito com nutella": "shake nutella",
+    "casquinha com nutella": "casquinha recheada com nutella",
+}
+
+SUBWAY_PHOTO_ALIASES = {
+    "presunto 2 fatias": "presunto",
+    "salame 3 fatias": "salame",
+    "pepperoni 3 fatias": "pepperoni",
+    "frango empanado": "empanado de frango",
+    "frango defumado com cream cheese": "frango defumado",
+    "pao integral": "integral fonte de fibras",
+    "pao 3 queijos": "3 queijos",
+    "pao italiano branco": "italiano branco",
+    "pao manteiga e alho": "manteiga e alho",
+    "pao parmesao e oregano": "parmesao e oregano",
+    "pao aveia e mel cobertura": "integral aveia e mel fonte de fibras",
+    "batata rustica com ervas finas": "batata rustica",
+    "cookie chocolate com gotas de chocolate": "cookie chocolate",
+    "cookie gotas de chocolate": "cookie tradicional",
+    "cookie recheado com brigadeiro": "cookie recheado",
+}
+
+HABIBS_PHOTO_ALIASES = {
+    "kibe": "kibe frito",
+    "minikibe com cremely": "minikibe cremely",
+    "bib sfiha folhada de carne com vinagrete e molho de alho": "esfiha folhada de carne com vinagrete e molho de alho",
+    "bib sfiha folhada de carne com cheddar e bacon": "esfiha folhada de carne com cheddar e bacon",
+    "batata super cheddar e bacon": "batata super cheedar bacon",
+    "batata frita 120 g": "batata grande 120g",
+    "batata frita 100 g": "batata grande 120g",
+    "batata frita 50 g": "batata grande 120g",
+    "batata com molho de alho": "fritas com molho de alho",
+    "file de frango a parmegiana com arroz e fritas": "file de frango a parmegiana com arroz",
+    "carne de panela com arroz feijao e farofa": "carne de panela",
+    "feijoada com arroz torresmo couve e farofa": "feijoada",
+    "kafta": "kafta 4 unidades",
+    "kafta com vinagrete com arroz batata e molho de alho": "kafta com arroz e fritas",
+    "minipao sirio": "1 minipao sirio 40 g",
+    "pastel de belem habib s": "pastel de belem",
+    "minichurro de doce de leite": "minichurros de doce de leite",
+    "esfiha folhada de m m s": "esfiha folhada de chocolate com m m s",
+    "esfiha folhada feita de baton": "esfiha folhada feita com baton",
+    "donuts recheado de doce de leite": "donuts com doce de leite",
+    "donuts tradicional": "donuts classico",
+    "milk shake cremosissimo de morango 300 ml": "milk shake de morango 300ml",
+    "milk shake cremosissimo de morango 500 ml": "milk shake de morango 300ml",
+    "milk shake soft morango 300 ml": "milk shake de morango 300ml",
+    "milk shake cremosissimo chocolate": "milk shake de chocolate 300ml",
+    "milk shake soft chocolate chocolatudo 300 ml": "milk shake de chocolate 300ml",
+    "suco de laranja": "suco de laranja 300ml",
+    "suco de abacaxi": "suco de abacaxi 300ml",
+    "suco de limao": "suco de limao 300ml",
+    "suco de maracuja": "suco de maracuja 300ml",
+    "suco de morango": "suco de morango 300ml",
+}
+
+
+def attach_extra_photos(items: list[dict[str, Any]], photos_path: Path) -> dict[str, int]:
+    raw = json.loads(photos_path.read_text(encoding="utf-8"))
+    counts = {"burger-king": 0, "subway": 0, "habibs": 0}
+
+    # Build lookup dicts per chain
+    bk_map: dict[str, str] = {}
+    for row in raw.get("burger-king") or []:
+        url = sanitize_image_url(row.get("image_url"))
+        if url:
+            bk_map.setdefault(norm_match_key(row.get("name")), url)
+
+    # For Subway, prefer ADICIONAIS/PAES/ACOMPANHAMENTOS over SANDUICHES when name collides (e.g. Presunto)
+    sub_primary: dict[str, str] = {}
+    sub_fallback: dict[str, str] = {}
+    for row in raw.get("subway") or []:
+        url = sanitize_image_url(row.get("image_url"))
+        if not url:
+            continue
+        k = norm_match_key(row.get("name"))
+        sec = norm_match_key(row.get("section"))
+        if sec in ("adicionais", "paes", "acompanhamentos"):
+            sub_primary.setdefault(k, url)
+        else:
+            sub_fallback.setdefault(k, url)
+
+    hab_map: dict[str, str] = {}
+    for row in raw.get("habibs") or []:
+        sec = norm_match_key(row.get("section"))
+        if sec in ("combos e promocoes", "kit habib s"):
+            continue
+        url = sanitize_image_url(row.get("image_url"))
+        if url:
+            hab_map.setdefault(norm_match_key(row.get("name")), url)
+
+    for it in items:
+        ch = it["chain"]
+        n = norm_match_key(it["name"])
+        url = None
+        if ch == "burger-king":
+            ak = BK_PHOTO_ALIASES.get(n, n)
+            url = bk_map.get(ak)
+        elif ch == "subway":
+            ak = SUBWAY_PHOTO_ALIASES.get(n, n)
+            url = sub_primary.get(ak) or sub_fallback.get(ak)
+        elif ch == "habibs":
+            ak = HABIBS_PHOTO_ALIASES.get(n, n)
+            url = hab_map.get(ak)
+
+        if url:
+            it["image_url"] = url
+            counts[ch] += 1
+
+    return counts
 
 
 GIRAFFAS_PHOTO_ALIASES = {
@@ -333,6 +467,139 @@ def attach_giraffas_photos(items: list[dict[str, Any]], catalog_path: Path) -> i
             it["image_url"] = url
             matched += 1
     return matched
+
+
+BK_PHOTO_ALIASES = {
+    "chicken jr": "chicken junior",
+    "cheddar": "cheddar jr",
+    "bk chicken 4 unidades": "bk chicken",
+    "bk chicken 6 unidades": "bk chicken",
+    "bk chicken 10 unidades": "bk chicken",
+    "batata frita pequena": "batata frita",
+    "batata frita media": "batata frita",
+    "batata frita grande": "batata frita",
+    "bk balde de batatas": "balde de batata",
+    "onion rings media": "onion rings",
+    "onion rings grande": "onion rings",
+    "maionese bk": "sache de maionese",
+    "molho baconese": "sache de baconese",
+    "molho sabor cheddar": "molhao sabor cheddar",
+    "suco de laranja natural one": "suco natural one laranja",
+    "suco de uva natural one": "suco natural one uva",
+    "baldao de brownie": "balde de brownie",
+    "baldao de ovomaltine": "balde crocante",
+    "bk mix de ovomaltine": "bk mix crocante",
+    "shake especial crocante": "shake crocante",
+    "shake feito com nutella": "shake nutella",
+    "casquinha com nutella": "casquinha recheada com nutella",
+}
+
+SUBWAY_PHOTO_ALIASES = {
+    "presunto 2 fatias": "presunto",
+    "salame 3 fatias": "salame",
+    "pepperoni 3 fatias": "pepperoni",
+    "frango empanado": "empanado de frango",
+    "frango defumado com cream cheese": "frango defumado",
+    "pao integral": "integral fonte de fibras",
+    "pao 3 queijos": "3 queijos",
+    "pao italiano branco": "italiano branco",
+    "pao manteiga e alho": "manteiga e alho",
+    "pao parmesao e oregano": "parmesao e oregano",
+    "pao aveia e mel cobertura": "integral aveia e mel fonte de fibras",
+    "batata rustica com ervas finas": "batata rustica",
+    "cookie chocolate com gotas de chocolate": "cookie chocolate",
+    "cookie gotas de chocolate": "cookie tradicional",
+    "cookie recheado com brigadeiro": "cookie recheado",
+}
+
+HABIBS_PHOTO_ALIASES = {
+    "kibe": "kibe frito",
+    "minikibe com cremely": "minikibe cremely",
+    "bib sfiha folhada de carne com vinagrete e molho de alho": "esfiha folhada de carne com vinagrete e molho de alho",
+    "bib sfiha folhada de carne com cheddar e bacon": "esfiha folhada de carne com cheddar e bacon",
+    "batata super cheddar e bacon": "batata super cheedar bacon",
+    "batata frita 120 g": "batata grande 120g",
+    "batata frita 100 g": "batata grande 120g",
+    "batata frita 50 g": "batata grande 120g",
+    "batata com molho de alho": "fritas com molho de alho",
+    "file de frango a parmegiana com arroz e fritas": "file de frango a parmegiana com arroz",
+    "carne de panela com arroz feijao e farofa": "carne de panela",
+    "feijoada com arroz torresmo couve e farofa": "feijoada",
+    "kafta": "kafta 4 unidades",
+    "kafta com vinagrete com arroz batata e molho de alho": "kafta com arroz e fritas",
+    "minipao sirio": "1 minipao sirio 40 g",
+    "pastel de belem habib s": "pastel de belem",
+    "minichurro de doce de leite": "minichurros de doce de leite",
+    "esfiha folhada de m m s": "esfiha folhada de chocolate com m m s",
+    "esfiha folhada feita de baton": "esfiha folhada feita com baton",
+    "donuts recheado de doce de leite": "donuts com doce de leite",
+    "donuts tradicional": "donuts classico",
+    "milk shake cremosissimo de morango 300 ml": "milk shake de morango 300ml",
+    "milk shake cremosissimo de morango 500 ml": "milk shake de morango 300ml",
+    "milk shake soft morango 300 ml": "milk shake de morango 300ml",
+    "milk shake cremosissimo chocolate": "milk shake de chocolate 300ml",
+    "milk shake soft chocolate chocolatudo 300 ml": "milk shake de chocolate 300ml",
+    "suco de laranja": "suco de laranja 300ml",
+    "suco de abacaxi": "suco de abacaxi 300ml",
+    "suco de limao": "suco de limao 300ml",
+    "suco de maracuja": "suco de maracuja 300ml",
+    "suco de morango": "suco de morango 300ml",
+}
+
+
+def attach_extra_photos(items: list[dict[str, Any]], photos_path: Path) -> dict[str, int]:
+    raw = json.loads(photos_path.read_text(encoding="utf-8"))
+    counts = {"burger-king": 0, "subway": 0, "habibs": 0}
+
+    # Build lookup dicts per chain
+    bk_map: dict[str, str] = {}
+    for row in raw.get("burger-king") or []:
+        url = sanitize_image_url(row.get("image_url"))
+        if url:
+            bk_map.setdefault(norm_match_key(row.get("name")), url)
+
+    # For Subway, prefer ADICIONAIS/PAES/ACOMPANHAMENTOS over SANDUICHES when name collides (e.g. Presunto)
+    sub_primary: dict[str, str] = {}
+    sub_fallback: dict[str, str] = {}
+    for row in raw.get("subway") or []:
+        url = sanitize_image_url(row.get("image_url"))
+        if not url:
+            continue
+        k = norm_match_key(row.get("name"))
+        sec = norm_match_key(row.get("section"))
+        if sec in ("adicionais", "paes", "acompanhamentos"):
+            sub_primary.setdefault(k, url)
+        else:
+            sub_fallback.setdefault(k, url)
+
+    hab_map: dict[str, str] = {}
+    for row in raw.get("habibs") or []:
+        sec = norm_match_key(row.get("section"))
+        if sec in ("combos e promocoes", "kit habib s"):
+            continue
+        url = sanitize_image_url(row.get("image_url"))
+        if url:
+            hab_map.setdefault(norm_match_key(row.get("name")), url)
+
+    for it in items:
+        ch = it["chain"]
+        n = norm_match_key(it["name"])
+        url = None
+        if ch == "burger-king":
+            ak = BK_PHOTO_ALIASES.get(n, n)
+            url = bk_map.get(ak)
+        elif ch == "subway":
+            ak = SUBWAY_PHOTO_ALIASES.get(n, n)
+            url = sub_primary.get(ak) or sub_fallback.get(ak)
+        elif ch == "habibs":
+            ak = HABIBS_PHOTO_ALIASES.get(n, n)
+            url = hab_map.get(ak)
+
+        if url:
+            it["image_url"] = url
+            counts[ch] += 1
+
+    return counts
 
 
 # ---------------------------------------------------------------------------
@@ -1464,6 +1731,7 @@ def main() -> None:
     parser.add_argument("--mcdonalds-json", type=Path, default=None)
     parser.add_argument("--bobs-photos", type=Path, default=None)
     parser.add_argument("--giraffas-catalog", type=Path, default=None)
+    parser.add_argument("--extra-photos", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=Path("public/data/menu.json"))
     args = parser.parse_args()
 
@@ -1481,6 +1749,8 @@ def main() -> None:
         attach_bobs_photos(all_items, args.bobs_photos)
     if args.giraffas_catalog:
         attach_giraffas_photos(all_items, args.giraffas_catalog)
+    if args.extra_photos:
+        attach_extra_photos(all_items, args.extra_photos)
 
     for it in all_items:
         it.setdefault("image_url", None)

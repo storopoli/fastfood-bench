@@ -46,6 +46,9 @@ test("menu.json contains all 6 v1 chains with verified items and provenance meta
   assert.equal(dataset.items.filter((i) => i.chain === "mcdonalds" && i.image_url).length, 167);
   assert.equal(dataset.items.filter((i) => i.chain === "bobs" && i.image_url).length, 77);
   assert.ok(dataset.items.filter((i) => i.chain === "giraffas" && i.image_url).length >= 60);
+  assert.ok(dataset.items.filter((i) => i.chain === "burger-king" && i.image_url).length >= 50);
+  assert.ok(dataset.items.filter((i) => i.chain === "habibs" && i.image_url).length >= 50);
+  assert.ok(dataset.items.filter((i) => i.chain === "subway" && i.image_url).length >= 20);
 });
 
 test("default state excludes drinks, sauces, desserts, and ingredients", () => {
