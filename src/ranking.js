@@ -4,6 +4,19 @@
  */
 
 export const STORAGE_KEY = "fastfood-bench:v1:state";
+export const THEME_STORAGE_KEY = "fastfood-bench:v1:theme";
+
+/**
+ * Resolve active theme ("light" or "dark") from saved preference and OS default.
+ */
+export function resolveTheme(saved, prefersDark = false) {
+  if (saved === "dark" || saved === "light") return saved;
+  return prefersDark ? "dark" : "light";
+}
+
+export function toggleThemeValue(current) {
+  return current === "dark" ? "light" : "dark";
+}
 
 export const DEFAULT_INCLUDED_CATEGORIES = ["principal", "acompanhamento"];
 

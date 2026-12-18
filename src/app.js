@@ -2,13 +2,16 @@ import {
   MIN_PROTEIN_OPTIONS,
   SORT_OPTIONS,
   STORAGE_KEY,
+  THEME_STORAGE_KEY,
   createDefaultState,
   filterAndRankItems,
   formatGrams,
   formatIsoDatePtBr,
   formatKcal,
   formatRatio,
+  resolveTheme,
   sanitizeState,
+  toggleThemeValue,
 } from "./ranking.js";
 
 const PAGE_SIZE = 40;
@@ -52,7 +55,60 @@ const els = {
   curlSnippet: document.getElementById("curl-snippet"),
   apiStats: document.getElementById("api-stats"),
   sourcesGrid: document.getElementById("sources-grid"),
+  themeToggle: document.getElementById("theme-toggle"),
 };
+
+function applyTheme(theme, persist = false) {
+  document.documentElement.dataset.theme = theme;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) {
+    meta.setAttribute("content", theme === "dark" ? "#0F1311" : "#0B6E4F");
+  }
+  if (els.themeToggle) {
+    const nextLabel = theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro";
+    els.themeToggle.setAttribute("aria-label", nextLabel);
+    els.themeToggle.setAttribute("title", nextLabel);
+    els.themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
+  }
+  if (persist) {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage restrictions
+    }
+  }
+}
+
+function readSavedTheme() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function initTheme() {
+  const media =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+  applyTheme(resolveTheme(readSavedTheme(), Boolean(media?.matches)), false);
+
+  if (media && typeof media.addEventListener === "function") {
+    media.addEventListener("change", (event) => {
+      if (!readSavedTheme()) {
+        applyTheme(resolveTheme(null, event.matches), false);
+      }
+    });
+  }
+
+  if (els.themeToggle) {
+    els.themeToggle.addEventListener("click", () => {
+      const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      applyTheme(toggleThemeValue(current), true);
+    });
+  }
+}
 
 function escapeHtml(str) {
   return String(str ?? "")
@@ -464,6 +520,7 @@ function bindEvents() {
 }
 
 async function init() {
+  initTheme();
   populateSelects();
   try {
     const res = await fetch("./data/menu.json", { cache: "no-cache" });

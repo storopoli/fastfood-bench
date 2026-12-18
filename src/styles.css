@@ -1,24 +1,70 @@
 :root {
+  color-scheme: light;
   --bg: #FAF9F6;
   --surface: #FFFFFF;
   --surface-alt: #F2EFE9;
+  --surface-hover: #FCFBF8;
+  --topbar-bg: rgba(255, 255, 255, 0.96);
+  --hero-top: #FFFFFF;
+  --promo-bg: #0B6E4F;
   --ink: #121212;
   --muted: #56534D;
   --line: #E2DDD4;
   --line-strong: #C9C2B5;
   --accent: #0B6E4F;
   --accent-dk: #08523B;
+  --accent-text: #0B6E4F;
   --accent-soft: #E6F4EE;
   --gold: #F2A900;
   --gold-soft: #FFF6DC;
   --warn-bg: #FFF7ED;
   --warn-border: #FDBA74;
   --warn-ink: #9A3412;
+  --status-ok-bg: #E6F4EE;
+  --status-ok-ink: #08523B;
+  --status-partial-bg: #FFF6DC;
+  --status-partial-ink: #854D0E;
+  --spotlight-border: #121212;
+  --input-bg: #FFFFFF;
+  --pill-bg: rgba(0, 0, 0, 0.08);
+  --bar-fill: #0B6E4F;
   --radius: 10px;
   --wide: 1180px;
   --pad: 20px;
   --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0F1311;
+  --surface: #171D1A;
+  --surface-alt: #212A25;
+  --surface-hover: #1D2521;
+  --topbar-bg: rgba(15, 19, 17, 0.94);
+  --hero-top: #141B18;
+  --promo-bg: #0A573F;
+  --ink: #F2F3EF;
+  --muted: #A5ACA7;
+  --line: #2A352F;
+  --line-strong: #3E4D45;
+  --accent: #0F7B58;
+  --accent-dk: #14946B;
+  --accent-text: #34D399;
+  --accent-soft: rgba(52, 211, 153, 0.14);
+  --gold: #F5B82E;
+  --gold-soft: rgba(245, 184, 46, 0.13);
+  --warn-bg: rgba(234, 88, 12, 0.15);
+  --warn-border: #C2410C;
+  --warn-ink: #FDBA74;
+  --status-ok-bg: rgba(52, 211, 153, 0.16);
+  --status-ok-ink: #6EE7B7;
+  --status-partial-bg: rgba(245, 184, 46, 0.16);
+  --status-partial-ink: #FCD34D;
+  --spotlight-border: #3E4D45;
+  --input-bg: #111614;
+  --pill-bg: rgba(255, 255, 255, 0.12);
+  --bar-fill: #18A979;
 }
 
 * {
@@ -48,7 +94,7 @@ body {
 }
 
 a {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 button, input, select {
@@ -71,7 +117,7 @@ code {
 
 /* Promo bar */
 .promo {
-  background: var(--accent);
+  background: var(--promo-bg);
   color: #FFFFFF;
   font-size: 14px;
 }
@@ -117,7 +163,7 @@ code {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--topbar-bg);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--line);
 }
@@ -128,6 +174,71 @@ code {
   justify-content: space-between;
   gap: 20px;
   min-height: 68px;
+}
+
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  cursor: pointer;
+  flex: none;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.theme-toggle svg {
+  transition: transform 0.18s ease;
+}
+
+.theme-toggle:hover {
+  background: var(--surface-alt);
+  border-color: var(--accent-text);
+  color: var(--accent-text);
+}
+
+.theme-toggle:hover svg {
+  transform: rotate(-12deg) scale(1.06);
+}
+
+.theme-toggle:active {
+  transform: translateY(1px);
+}
+
+.theme-toggle .icon-sun {
+  display: none;
+}
+
+.theme-toggle .icon-moon {
+  display: block;
+}
+
+:root[data-theme="dark"] .theme-toggle {
+  color: var(--gold);
+}
+
+:root[data-theme="dark"] .theme-toggle:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+  display: block;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+  display: none;
 }
 
 .brand {
@@ -158,8 +269,8 @@ code {
 }
 
 .nav a:hover {
-  border-bottom-color: var(--accent);
-  color: var(--accent);
+  border-bottom-color: var(--accent-text);
+  color: var(--accent-text);
 }
 
 /* Buttons */
@@ -192,12 +303,14 @@ code {
 
 .btn-line {
   background: var(--surface);
-  color: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent-text);
 }
 
 .btn-line:hover {
   background: var(--accent-soft);
-  color: var(--accent-dk);
+  color: var(--accent-text);
+  border-color: var(--accent-text);
 }
 
 .btn-sm {
@@ -231,7 +344,7 @@ code {
 .hero {
   padding: 40px 0 36px;
   border-bottom: 1px solid var(--line);
-  background: linear-gradient(180deg, #FFFFFF 0%, var(--bg) 100%);
+  background: linear-gradient(180deg, var(--hero-top) 0%, var(--bg) 100%);
 }
 
 .hero-grid {
@@ -243,7 +356,7 @@ code {
 
 .eyebrow {
   margin: 0 0 10px;
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -274,7 +387,7 @@ code {
 /* Spotlight card (#1 winner) */
 .spotlight {
   background: var(--surface);
-  border: 2px solid var(--ink);
+  border: 2px solid var(--spotlight-border);
   border-radius: 14px;
   padding: 24px;
   box-shadow: 6px 6px 0 var(--gold);
@@ -319,7 +432,7 @@ code {
   font-size: 42px;
   line-height: 1;
   font-weight: 900;
-  color: var(--accent);
+  color: var(--accent-text);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
 }
@@ -341,7 +454,7 @@ code {
 .spotlight-bar {
   height: 100%;
   width: 0%;
-  background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 100%);
+  background: linear-gradient(90deg, var(--bar-fill) 0%, var(--gold) 100%);
   border-radius: 999px;
   transition: width 0.25s ease;
 }
@@ -421,7 +534,7 @@ code {
 
 .chain-card[aria-pressed="true"] {
   border-color: var(--chain-color, var(--accent));
-  background: #FFFFFF;
+  background: var(--surface);
   box-shadow: 0 3px 0 var(--chain-color, var(--accent));
 }
 
@@ -555,7 +668,7 @@ code {
 }
 
 .toggle-chip:hover {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
 }
 
 .toggle-chip[aria-pressed="true"] {
@@ -573,7 +686,7 @@ code {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
-  background: rgba(0, 0, 0, 0.08);
+  background: var(--pill-bg);
   font-variant-numeric: tabular-nums;
 }
 
@@ -601,13 +714,14 @@ code {
   padding: 0 12px;
   border: 1px solid var(--line-strong);
   border-radius: 8px;
-  background: #FFFFFF;
+  background: var(--input-bg);
+  color: var(--ink);
   font-size: 14px;
 }
 
 .field input:focus,
 .field select:focus {
-  border-color: var(--accent);
+  border-color: var(--accent-text);
   outline: none;
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
@@ -686,7 +800,7 @@ code {
 }
 
 .rank-table tbody tr:hover {
-  background: #FCFBF8;
+  background: var(--surface-hover);
 }
 
 .rank-table tbody tr.is-top-rank {
@@ -705,7 +819,7 @@ code {
 }
 
 tr.is-top-rank .col-rank {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .item-title {
@@ -758,7 +872,7 @@ tr.is-top-rank .col-rank {
 .ratio-val {
   font-size: 17px;
   font-weight: 900;
-  color: var(--accent);
+  color: var(--accent-text);
   line-height: 1;
 }
 
@@ -778,12 +892,12 @@ tr.is-top-rank .col-rank {
 
 .ratio-bar-fill {
   height: 100%;
-  background: var(--accent);
+  background: var(--bar-fill);
   border-radius: 999px;
 }
 
 tr.is-top-rank .ratio-bar-fill {
-  background: linear-gradient(90deg, var(--accent) 0%, var(--gold) 100%);
+  background: linear-gradient(90deg, var(--bar-fill) 0%, var(--gold) 100%);
 }
 
 /* Empty & More */
@@ -848,8 +962,9 @@ tr.is-top-rank .ratio-bar-fill {
 .code-box {
   margin: 0;
   padding: 16px 18px;
-  background: #141816;
+  background: #101513;
   color: #E7F5EE;
+  border: 1px solid var(--line);
   border-radius: 10px;
   overflow-x: auto;
   font-size: 13px;
@@ -958,13 +1073,13 @@ tr.is-top-rank .ratio-bar-fill {
 }
 
 .status-ok {
-  background: var(--accent-soft);
-  color: var(--accent-dk);
+  background: var(--status-ok-bg);
+  color: var(--status-ok-ink);
 }
 
 .status-partial {
-  background: var(--gold-soft);
-  color: #854D0E;
+  background: var(--status-partial-bg);
+  color: var(--status-partial-ink);
 }
 
 .status-blocked {
@@ -1047,13 +1162,23 @@ tr.is-top-rank .ratio-bar-fill {
 }
 
 @media (max-width: 720px) {
+  .topbar-inner {
+    gap: 10px;
+  }
+  .topbar-actions {
+    gap: 8px;
+  }
   .brand {
-    font-size: 18px;
+    font-size: 17px;
     gap: 8px;
   }
   .brand img {
     width: 28px;
     height: 28px;
+  }
+  .top-cta {
+    padding: 0 12px;
+    font-size: 13px;
   }
   .chain-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

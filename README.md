@@ -8,7 +8,7 @@ Os valores vêm das tabelas nutricionais oficiais brasileiras de cada rede e fic
 
 ## O que o site faz
 
-Você marca as redes que tem por perto entre as 6 da v1 (McDonald's, Habib's, Burger King, Bob's, Subway e Giraffas), e o ranking atualiza na hora junto com o card de 1º lugar. A seleção e os filtros ficam salvos no `localStorage`.
+Você marca as redes que tem por perto entre as 6 da v1 (McDonald's, Habib's, Burger King, Bob's, Subway e Giraffas), e o ranking atualiza na hora junto com o card de 1º lugar. A seleção, os filtros e o tema (claro ou escuro) ficam salvos no `localStorage`.
 
 Por padrão, bebidas, molhos, sobremesas e adicionais/ingredientes ficam de fora, mas cada grupo pode ser ligado com um clique. Há também busca sem acento, troca de ordenação e filtro de proteína mínima. O arquivo `/data/menu.json` é servido com CORS liberado (`Access-Control-Allow-Origin: *`) e botão direto para download.
 

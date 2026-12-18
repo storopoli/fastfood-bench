@@ -10,7 +10,9 @@ import {
   formatRatio,
   normalizeText,
   proteinPer100Kcal,
+  resolveTheme,
   sanitizeState,
+  toggleThemeValue,
 } from "../src/ranking.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -120,4 +122,14 @@ test("numeric & date formatting and ratio math", () => {
   assert.equal(proteinPer100Kcal({ calories: 0, protein_g: 0 }), null);
   assert.equal(formatRatio(17.24), "17,24");
   assert.equal(formatIsoDatePtBr("2026-12-18"), "18/12/2026");
+});
+
+test("theme resolution respects saved preference and OS fallback", () => {
+  assert.equal(resolveTheme("dark", false), "dark");
+  assert.equal(resolveTheme("light", true), "light");
+  assert.equal(resolveTheme(null, true), "dark");
+  assert.equal(resolveTheme(null, false), "light");
+  assert.equal(resolveTheme("invalid", true), "dark");
+  assert.equal(toggleThemeValue("light"), "dark");
+  assert.equal(toggleThemeValue("dark"), "light");
 });
