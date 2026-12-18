@@ -64,7 +64,37 @@ const els = {
   curlSnippet: document.getElementById("curl-snippet"),
   sourcesGrid: document.getElementById("sources-grid"),
   themeToggle: document.getElementById("theme-toggle"),
+  lightbox: document.getElementById("lightbox"),
+  lightboxClose: document.getElementById("lightbox-close"),
+  lightboxImg: document.getElementById("lightbox-img"),
+  lightboxTitle: document.getElementById("lightbox-title"),
+  lightboxSub: document.getElementById("lightbox-sub"),
 };
+
+let lastLightboxTrigger = null;
+
+function openLightbox({ src, title, sub, trigger }) {
+  if (!src || !els.lightbox) return;
+  lastLightboxTrigger = trigger || document.activeElement;
+  els.lightboxImg.src = src;
+  els.lightboxImg.alt = title || "";
+  els.lightboxTitle.textContent = title || "";
+  els.lightboxSub.textContent = sub || "";
+  els.lightbox.hidden = false;
+  document.body.style.overflow = "hidden";
+  els.lightboxClose.focus();
+}
+
+function closeLightbox() {
+  if (!els.lightbox || els.lightbox.hidden) return;
+  els.lightbox.hidden = true;
+  els.lightboxImg.removeAttribute("src");
+  document.body.style.overflow = "";
+  if (lastLightboxTrigger && typeof lastLightboxTrigger.focus === "function") {
+    lastLightboxTrigger.focus();
+  }
+  lastLightboxTrigger = null;
+}
 
 function applyTheme(theme, persist = false) {
   document.documentElement.dataset.theme = theme;
@@ -154,10 +184,23 @@ function renderChainBadge(chainId) {
 function renderItemThumb(item) {
   const c = chainMap[item.chain];
   const color = c?.color ?? "#0B6E4F";
+  const chainName = c?.name ?? item.chain;
   const mono = CHAIN_MONOGRAMS[item.chain] ?? item.chain.slice(0, 2).toUpperCase();
   if (item.image_url) {
+    const estPrefix = item.is_bunless_estimate ? "~" : "";
+    const sub = `${chainName} · ${item.serving} · ${estPrefix}${formatKcal(item.calories)} kcal · ${estPrefix}${formatGrams(item.protein_g)} prot`;
     return `
-      <span class="item-thumb" style="--chain-color:${escapeHtml(color)}" data-mono="${escapeHtml(mono)}">
+      <button
+        type="button"
+        class="item-thumb item-thumb-btn"
+        style="--chain-color:${escapeHtml(color)}"
+        data-mono="${escapeHtml(mono)}"
+        data-lightbox-src="${escapeHtml(item.image_url)}"
+        data-lightbox-title="${escapeHtml(item.name)}"
+        data-lightbox-sub="${escapeHtml(sub)}"
+        aria-label="Ampliar foto de ${escapeHtml(item.name)}"
+        title="Ampliar foto"
+      >
         <img
           class="item-thumb-img"
           src="${escapeHtml(item.image_url)}"
@@ -168,7 +211,7 @@ function renderItemThumb(item) {
           decoding="async"
           referrerpolicy="no-referrer"
         >
-      </span>
+      </button>
     `;
   }
   return `<span class="item-thumb is-fallback" style="--chain-color:${escapeHtml(color)}" aria-hidden="true"><span class="item-thumb-mono">${escapeHtml(mono)}</span></span>`;
@@ -315,14 +358,20 @@ function renderSpotlight(ranked) {
     ? `Nº 1 · Sem pão (est.) · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`
     : `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
+  const estPrefix = top.is_bunless_estimate ? "~" : "";
+  const heroChainName = chainMap[top.chain]?.name ?? top.chain;
   if (top.image_url) {
     els.heroThumbImg.src = top.image_url;
+    els.heroThumb.dataset.lightboxSrc = top.image_url;
+    els.heroThumb.dataset.lightboxTitle = top.name;
+    els.heroThumb.dataset.lightboxSub = `${heroChainName} · ${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} prot`;
+    els.heroThumb.setAttribute("aria-label", `Ampliar foto de ${top.name}`);
     els.heroThumb.hidden = false;
   } else {
     els.heroThumb.hidden = true;
     els.heroThumbImg.removeAttribute("src");
+    delete els.heroThumb.dataset.lightboxSrc;
   }
-  const estPrefix = top.is_bunless_estimate ? "~" : "";
   els.heroName.textContent = top.name;
   els.heroRatio.textContent = `${estPrefix}${formatRatio(top.protein_per_100_kcal)}`;
   els.heroBar.style.width = `${barPct}%`;
@@ -500,12 +549,45 @@ function bindEvents() {
         if (!box) return;
         const mono = box.dataset.mono || "";
         box.classList.add("is-fallback");
+        box.disabled = true;
+        delete box.dataset.lightboxSrc;
+        box.removeAttribute("title");
         box.setAttribute("aria-hidden", "true");
         box.innerHTML = `<span class="item-thumb-mono">${escapeHtml(mono)}</span>`;
       }
     },
     true
   );
+
+  // Open lightbox when clicking any product photo thumbnail
+  document.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-lightbox-src]");
+    if (!btn || btn.disabled) return;
+    openLightbox({
+      src: btn.dataset.lightboxSrc,
+      title: btn.dataset.lightboxTitle,
+      sub: btn.dataset.lightboxSub,
+      trigger: btn,
+    });
+  });
+
+  if (els.lightbox) {
+    els.lightbox.addEventListener("click", (e) => {
+      if (e.target === els.lightbox) {
+        closeLightbox();
+      }
+    });
+  }
+
+  if (els.lightboxClose) {
+    els.lightboxClose.addEventListener("click", closeLightbox);
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeLightbox();
+    }
+  });
 
   els.chainGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".chain-card[data-chain-id]");

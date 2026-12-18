@@ -73,9 +73,9 @@
             <div class="spotlight-chain" id="hero-chain"></div>
           </div>
           <div class="spotlight-body">
-            <div class="spotlight-thumb" id="hero-thumb" hidden>
+            <button type="button" class="spotlight-thumb" id="hero-thumb" aria-label="Ampliar foto" hidden>
               <img id="hero-thumb-img" src="" alt="" width="56" height="56" decoding="async" referrerpolicy="no-referrer">
-            </div>
+            </button>
             <div class="spotlight-info">
               <div class="spotlight-main">
                 <h2 class="spotlight-name" id="hero-name">-</h2>
@@ -238,6 +238,23 @@
       <span class="footer-fine">Sem vínculo com as redes</span>
     </div>
   </footer>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lightbox-title" hidden>
+    <div class="lightbox-card">
+      <button type="button" class="lightbox-close" id="lightbox-close" aria-label="Fechar foto" title="Fechar (Esc)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6L6 18M6 6l12 12"></path>
+        </svg>
+      </button>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" src="" alt="" decoding="async" referrerpolicy="no-referrer">
+      </div>
+      <div class="lightbox-caption">
+        <h3 id="lightbox-title"></h3>
+        <p id="lightbox-sub"></p>
+      </div>
+    </div>
+  </div>
 
   <script type="module" src="./app.js"></script>
 </body>
