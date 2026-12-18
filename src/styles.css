@@ -678,6 +678,59 @@ code {
   color: #FFFFFF;
 }
 
+.toggle-chip-estimate {
+  border-style: dashed;
+}
+
+.toggle-chip-estimate:hover {
+  border-color: var(--gold);
+}
+
+.toggle-chip-estimate[aria-pressed="true"] {
+  background: var(--gold);
+  border-color: var(--gold);
+  border-style: solid;
+  color: #121212;
+}
+
+.est-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: var(--status-partial-bg);
+  color: var(--status-partial-ink);
+}
+
+.toggle-chip-estimate[aria-pressed="true"] .est-tag {
+  background: rgba(18, 18, 18, 0.14);
+  color: #121212;
+}
+
+.bunless-banner {
+  margin-bottom: 12px;
+  padding: 9px 13px;
+  background: var(--status-partial-bg);
+  border: 1px solid var(--gold);
+  border-radius: 8px;
+  font-size: 12.5px;
+  color: var(--status-partial-ink);
+}
+
+.est-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--status-partial-bg);
+  color: var(--status-partial-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
 .control-inputs {
   display: grid;
   grid-template-columns: minmax(200px, 1.8fr) minmax(190px, 1.1fr) minmax(120px, 0.65fr) auto;

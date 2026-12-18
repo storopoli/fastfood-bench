@@ -36,6 +36,114 @@ export const MIN_PROTEIN_OPTIONS = [
 ];
 
 /**
+ * Reference bread deductions for the opt-in "Sem pão (estimativa)" toggle.
+ * - Burger bun: 50 g standard Brazilian hamburger bun (TBCA/USP reference).
+ * - Subway: official Subway Brazil Pão Italiano Branco from menu.json (85 g / 15 cm).
+ */
+export const BUN_ESTIMATE_REFS = {
+  burger: { calories: 145, protein_g: 4.8, label: "pão 50 g (TBCA)" },
+  subway15: { calories: 254, protein_g: 11, label: "Pão Italiano 15 cm (Subway)" },
+  subway30: { calories: 508, protein_g: 22, label: "Pão Italiano 30 cm (Subway)" },
+};
+
+/**
+ * Return the reference bun deduction for an eligible whole-unit sandwich, or null.
+ * Per-100g labels (Bob's, Habib's Beirutes, etc.) and non-sandwiches are never adjusted.
+ */
+export function getBunDeduction(item) {
+  if (!item || item.category !== "principal") return null;
+  const ch = item.chain;
+  const sec = normalizeText(item.section);
+  const name = normalizeText(item.name);
+  const serving = normalizeText(item.serving);
+
+  if (serving.startsWith("100 g") || serving.startsWith("100g")) {
+    return null;
+  }
+
+  if (ch === "mcdonalds") {
+    if (
+      sec === "sanduiches de carne bovina" ||
+      sec === "familia tasty" ||
+      sec === "sanduiches de frango"
+    ) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    if (sec === "mequi 1000" && name.includes("supermc")) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    if (sec === "mclanche feliz" && (name.includes("hamburger") || name.includes("cheeseburger"))) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    if (sec === "cafe da manha" && (name.includes("burger") || name.includes("egg cheese bacon"))) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    return null;
+  }
+
+  if (ch === "burger-king") {
+    if (name.includes("salada")) return null;
+    if (
+      sec === "sanduiches de carne" ||
+      sec === "sanduiches whopper®" ||
+      sec === "sanduiches whopper" ||
+      sec === "sanduiches de frango" ||
+      sec === "produtos sazonais" ||
+      sec === "veggies"
+    ) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    return null;
+  }
+
+  if (ch === "giraffas") {
+    if (sec === "burger e chicken" || sec === "do tamanho da sua fome") {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    if (sec === "vegetariano" && name.includes("croc")) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    return null;
+  }
+
+  if (ch === "habibs") {
+    if (sec === "sanduiches" && name.includes("genius")) {
+      return BUN_ESTIMATE_REFS.burger;
+    }
+    return null;
+  }
+
+  if (ch === "subway") {
+    if (name.includes("salada")) return null;
+    return name.includes("30 cm") ? BUN_ESTIMATE_REFS.subway30 : BUN_ESTIMATE_REFS.subway15;
+  }
+
+  return null;
+}
+
+/**
+ * Return an estimated bunless copy of an eligible sandwich item (never mutates input).
+ */
+export function applyBunlessEstimate(item) {
+  const spec = getBunDeduction(item);
+  if (!spec) return item;
+  const newCalories = Math.round((Number(item.calories) - spec.calories) * 10) / 10;
+  const newProtein = Math.round((Number(item.protein_g) - spec.protein_g) * 10) / 10;
+  if (!Number.isFinite(newCalories) || newCalories <= 0 || !Number.isFinite(newProtein) || newProtein < 0) {
+    return item;
+  }
+  return {
+    ...item,
+    calories: newCalories,
+    protein_g: newProtein,
+    official_calories: item.calories,
+    official_protein_g: item.protein_g,
+    is_bunless_estimate: true,
+    bun_deduction: spec,
+  };
+}
+
+/**
  * Remove diacritics and lowercase for Brazilian Portuguese search.
  */
 export function normalizeText(value) {
@@ -80,6 +188,7 @@ export function createDefaultState(chains) {
     includeIngredients: false,
     includeSides: true,
     includeMains: true,
+    bunlessEstimate: false,
     sortBy: "ratio_desc",
     minProtein: 0,
     search: "",
@@ -111,6 +220,8 @@ export function sanitizeState(saved, chains) {
     includeDesserts: typeof saved.includeDesserts === "boolean" ? saved.includeDesserts : defaults.includeDesserts,
     includeIngredients:
       typeof saved.includeIngredients === "boolean" ? saved.includeIngredients : defaults.includeIngredients,
+    bunlessEstimate:
+      typeof saved.bunlessEstimate === "boolean" ? saved.bunlessEstimate : defaults.bunlessEstimate,
     sortBy: validSorts.has(saved.sortBy) ? saved.sortBy : defaults.sortBy,
     minProtein: validMinProt.has(Number(saved.minProtein)) ? Number(saved.minProtein) : defaults.minProtein,
     search: typeof saved.search === "string" ? saved.search : "",
@@ -142,9 +253,11 @@ export function filterAndRankItems(items, state, chainMap = {}) {
   const minProt = Number(state.minProtein) || 0;
 
   const filtered = [];
-  for (const item of items) {
-    if (!selected.has(item.chain)) continue;
-    if (!categories.has(item.category)) continue;
+  for (const rawItem of items) {
+    if (!selected.has(rawItem.chain)) continue;
+    if (!categories.has(rawItem.category)) continue;
+
+    const item = state.bunlessEstimate ? applyBunlessEstimate(rawItem) : rawItem;
     if ((Number(item.protein_g) || 0) < minProt) continue;
 
     if (queryTokens.length > 0) {

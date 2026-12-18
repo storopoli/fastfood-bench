@@ -142,6 +142,9 @@
               <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
                 + Ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
               </button>
+              <button type="button" class="toggle-chip toggle-chip-estimate" data-toggle="bunlessEstimate" aria-pressed="false" title="Desconta pão de referência (estimativa) nos sanduíches elegíveis">
+                Sem pão <span class="est-tag">est.</span>
+              </button>
             </div>
           </div>
 
@@ -163,6 +166,11 @@
 
             <button type="button" class="chip-btn reset-btn" id="btn-reset-filters">Limpar</button>
           </div>
+        </div>
+
+        <div class="bunless-banner" id="bunless-banner" hidden>
+          <strong>Estimativa sem pão:</strong>
+          desconta 145 kcal e 4,8 g prot (pão 50 g TBCA) nos hambúrgueres e o pão oficial no Subway. Bob's e itens por 100 g não mudam; <code>menu.json</code> segue 100% oficial.
         </div>
 
         <div id="empty-state" class="empty-state" hidden>

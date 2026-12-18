@@ -4,10 +4,12 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import {
+  applyBunlessEstimate,
   createDefaultState,
   filterAndRankItems,
   formatIsoDatePtBr,
   formatRatio,
+  getBunDeduction,
   normalizeText,
   proteinPer100Kcal,
   resolveTheme,
@@ -143,4 +145,47 @@ test("theme resolution respects saved preference and OS fallback", () => {
   assert.equal(resolveTheme("invalid", true), "dark");
   assert.equal(toggleThemeValue("light"), "dark");
   assert.equal(toggleThemeValue("dark"), "light");
+});
+
+test("bunless estimate adjusts eligible whole sandwiches without mutating menu.json or per-100g items", () => {
+  const base = createDefaultState(dataset.chains);
+  assert.equal(base.bunlessEstimate, false);
+
+  const ranked = filterAndRankItems(dataset.items, { ...base, bunlessEstimate: true }, chainMap);
+
+  // Subway 15 cm uses official Pão Italiano Branco (-254 kcal, -11 g prot)
+  const sub15 = ranked.find((i) => i.chain === "subway" && i.name === "Frango Desfiado em Dobro sem Queijo");
+  assert.ok(sub15 && sub15.is_bunless_estimate);
+  assert.equal(sub15.calories, 170);
+  assert.equal(sub15.protein_g, 28);
+  assert.equal(sub15.official_calories, 424);
+
+  // McDonald's Big Mac uses TBCA 50 g reference bun (-145 kcal, -4.8 g prot)
+  const bigMac = ranked.find((i) => i.chain === "mcdonalds" && i.name === "Big Mac");
+  assert.ok(bigMac && bigMac.is_bunless_estimate);
+  assert.equal(bigMac.calories, 379);
+  assert.equal(bigMac.protein_g, 21.2);
+
+  // Original dataset item remains untouched
+  const rawBigMac = dataset.items.find((i) => i.chain === "mcdonalds" && i.name === "Big Mac");
+  assert.equal(rawBigMac.calories, 524);
+  assert.equal(rawBigMac.protein_g, 26);
+
+  // Bob's per-100g sandwiches and Subway salad are never modified
+  const bobsBigBob = ranked.find((i) => i.chain === "bobs" && i.name === "Big Bob");
+  assert.ok(bobsBigBob && !bobsBigBob.is_bunless_estimate);
+  const subSalad = ranked.find((i) => i.chain === "subway" && i.name === "Salada de Frango Desfiado");
+  assert.ok(subSalad && !subSalad.is_bunless_estimate);
+
+  // Sanity: every estimated item has positive calories and non-negative protein
+  const estItems = ranked.filter((i) => i.is_bunless_estimate);
+  assert.equal(estItems.length, 93);
+  for (const item of estItems) {
+    assert.ok(item.calories > 0 && item.protein_g >= 0);
+  }
+  assert.equal(getBunDeduction(bobsBigBob), null);
+  assert.equal(applyBunlessEstimate(bobsBigBob), bobsBigBob);
+
+  // sanitizeState preserves bunlessEstimate boolean
+  assert.equal(sanitizeState({ bunlessEstimate: true }, dataset.chains).bunlessEstimate, true);
 });

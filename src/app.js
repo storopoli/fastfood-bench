@@ -43,6 +43,7 @@ const els = {
   chainGrid: document.getElementById("chain-grid"),
   blockedBanner: document.getElementById("blocked-banner"),
   blockedBannerText: document.getElementById("blocked-banner-text"),
+  bunlessBanner: document.getElementById("bunless-banner"),
   resultsSummary: document.getElementById("results-summary"),
   searchInput: document.getElementById("search-input"),
   sortSelect: document.getElementById("sort-select"),
@@ -315,7 +316,9 @@ function renderSpotlight(ranked) {
   const top = byRatio[0];
   const barPct = Math.min(100, Math.round((top.protein_per_100_kcal / 25) * 100));
 
-  els.heroRank.textContent = `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
+  els.heroRank.textContent = top.is_bunless_estimate
+    ? `Nº 1 · Sem pão (est.) · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`
+    : `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
   if (top.image_url) {
     els.heroThumbImg.src = top.image_url;
@@ -324,10 +327,11 @@ function renderSpotlight(ranked) {
     els.heroThumb.hidden = true;
     els.heroThumbImg.removeAttribute("src");
   }
+  const estPrefix = top.is_bunless_estimate ? "~" : "";
   els.heroName.textContent = top.name;
-  els.heroRatio.textContent = formatRatio(top.protein_per_100_kcal);
+  els.heroRatio.textContent = `${estPrefix}${formatRatio(top.protein_per_100_kcal)}`;
   els.heroBar.style.width = `${barPct}%`;
-  els.heroMeta.textContent = `${top.serving} · ${formatKcal(top.calories)} kcal · ${formatGrams(top.protein_g)} prot · ${top.protein_cal_share}% kcal`;
+  els.heroMeta.textContent = `${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} prot · ${top.protein_cal_share}% kcal`;
 }
 
 function renderTable(ranked) {
@@ -379,6 +383,11 @@ function renderTable(ranked) {
       const showSection =
         item.section && item.section.trim().toLowerCase() !== catLabel.trim().toLowerCase();
       const shortNote = compactItemNote(item.note);
+      const isEst = Boolean(item.is_bunless_estimate);
+      const estPrefix = isEst ? "~" : "";
+      const estTitle = isEst
+        ? `Estimativa sem pão: -${formatKcal(item.bun_deduction.calories)} kcal e -${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)}.`
+        : "";
 
       return `
         <tr class="${isTop ? "is-top-rank" : ""}">
@@ -390,6 +399,7 @@ function renderTable(ranked) {
               <div class="item-text">
                 <div class="item-title">${escapeHtml(item.name)}</div>
                 <div class="item-sub">
+                  ${isEst ? `<span class="est-badge" title="${escapeHtml(estTitle)}">Sem pão (est.)</span>` : ""}
                   <span class="item-tag">${escapeHtml(catLabel)}</span>
                   ${showSection ? `<span>${escapeHtml(item.section)}</span>` : ""}
                   ${
@@ -402,12 +412,12 @@ function renderTable(ranked) {
             </div>
           </td>
           <td class="col-serving">${escapeHtml(item.serving)}</td>
-          <td class="col-num col-cal">${formatKcal(item.calories)} kcal</td>
-          <td class="col-num col-prot val-strong">${formatGrams(item.protein_g)}</td>
-          <td class="col-ratio">
+          <td class="col-num col-cal" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatKcal(item.calories)} kcal</td>
+          <td class="col-num col-prot val-strong" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatGrams(item.protein_g)}</td>
+          <td class="col-ratio" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>
             <div class="ratio-cell">
               <div>
-                <span class="ratio-val">${ratio !== null ? `${formatRatio(ratio)} g` : "-"}</span>
+                <span class="ratio-val">${ratio !== null ? `${estPrefix}${formatRatio(ratio)} g` : "-"}</span>
                 ${ratio !== null ? `<span class="ratio-unit">/ 100 kcal</span>` : ""}
               </div>
               <div class="ratio-bar-track" aria-hidden="true">
@@ -469,6 +479,9 @@ function update() {
   renderChains();
   updateCategoryCounts();
   syncControlsFromState();
+  if (els.bunlessBanner) {
+    els.bunlessBanner.hidden = !state.bunlessEstimate;
+  }
   const ranked = filterAndRankItems(dataset.items, state, chainMap);
   renderSpotlight(ranked);
   renderTable(ranked);
