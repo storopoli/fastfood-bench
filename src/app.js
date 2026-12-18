@@ -57,7 +57,6 @@ const els = {
   btnMore: document.getElementById("btn-more"),
   btnShowAll: document.getElementById("btn-show-all"),
   btnSelectAll: document.getElementById("btn-select-all"),
-  btnSelectAvailable: document.getElementById("btn-select-available"),
   btnClearChains: document.getElementById("btn-clear-chains"),
   btnResetFilters: document.getElementById("btn-reset-filters"),
   btnEmptyRecover: document.getElementById("btn-empty-recover"),
@@ -232,10 +231,6 @@ function syncControlsFromState() {
 
 function renderChains() {
   const selected = new Set(state.selectedChains);
-  const hasBlocked = dataset.chains.some((c) => c.item_count === 0);
-  if (els.btnSelectAvailable) {
-    els.btnSelectAvailable.hidden = !hasBlocked;
-  }
 
   els.chainGrid.innerHTML = dataset.chains
     .map((c) => {
@@ -527,12 +522,6 @@ function bindEvents() {
 
   els.btnSelectAll.addEventListener("click", () => {
     state.selectedChains = dataset.chains.map((c) => c.id);
-    visibleLimit = PAGE_SIZE;
-    update();
-  });
-
-  els.btnSelectAvailable.addEventListener("click", () => {
-    state.selectedChains = dataset.chains.filter((c) => c.item_count > 0).map((c) => c.id);
     visibleLimit = PAGE_SIZE;
     update();
   });
