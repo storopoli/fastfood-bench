@@ -31,10 +31,18 @@ if (!fs.existsSync(distDir)) {
 
 const server = http.createServer((req, res) => {
   const urlPath = new URL(req.url || "/", `http://${host}:${port}`).pathname;
-  const rel = decodeURIComponent(urlPath === "/" ? "/index.html" : urlPath);
+  let rel;
+  try {
+    rel = decodeURIComponent(urlPath === "/" ? "/index.html" : urlPath);
+  } catch {
+    res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
+    res.end("Bad request");
+    return;
+  }
   const resolved = path.resolve(distDir, "." + rel);
 
-  if (!resolved.startsWith(distDir)) {
+  // Compare against distDir plus a separator so a sibling like dist-old/ can't match.
+  if (resolved !== distDir && !resolved.startsWith(distDir + path.sep)) {
     res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
     res.end("Forbidden");
     return;

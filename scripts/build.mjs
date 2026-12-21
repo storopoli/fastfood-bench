@@ -81,6 +81,44 @@ function validateDataset(data) {
   }
 }
 
+const ALCOHOL_RE = /caipirinha|cacha[cç]a|vodka|cerveja|chopp/i;
+
+/**
+ * Non-fatal sanity checks. These catch parser slips (values read from the wrong
+ * column, rows copied from a neighbour) that the strict checks above can't see.
+ * They warn instead of failing because fixing them needs the source PDFs.
+ */
+function plausibilityWarnings(data) {
+  const warnings = [];
+  const fingerprints = new Map();
+  for (const item of data.items) {
+    const { calories: kcal, protein_g: p, carbs_g: c, fat_g: f } = item;
+    if (![p, c, f].every((v) => typeof v === "number")) continue;
+
+    // Atwater: 4 kcal/g protein and carbs, 9 kcal/g fat. Alcohol (7 kcal/g) isn't listed, so skip drinks with it.
+    const estimate = 4 * p + 4 * c + 9 * f;
+    if (!ALCOHOL_RE.test(item.name) && Math.abs(estimate - kcal) > Math.max(50, 0.4 * Math.max(estimate, kcal))) {
+      warnings.push(`${item.id}: ${kcal} kcal declared, macros add up to ~${Math.round(estimate)} kcal`);
+    }
+
+    const grams = Number(String(item.serving).match(/^(\d+)\s*g\b/)?.[1]);
+    if (grams && p + c + f > grams * 1.02) {
+      warnings.push(`${item.id}: ${Math.round(p + c + f)} g of macros in a ${grams} g serving`);
+    }
+
+    if (kcal > 0) {
+      const key = [item.chain, kcal, p, c, f].join("|");
+      const twin = fingerprints.get(key);
+      // Flavours often share a label, but the same numbers at two portion sizes can't both be right.
+      if (twin && twin.serving !== item.serving) {
+        warnings.push(`${item.id} (${item.serving}): same kcal and macros as ${twin.id} (${twin.serving})`);
+      }
+      fingerprints.set(key, item);
+    }
+  }
+  return warnings;
+}
+
 function copyDir(from, to) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
@@ -107,3 +145,9 @@ copyDir(publicDir, distDir);
 const sizeKb = (Buffer.byteLength(rawJson, "utf-8") / 1024).toFixed(1);
 console.log(`fastfood-bench built to ${path.relative(rootDir, distDir)}/`);
 console.log(`Validated menu.json: ${data.items.length} items across ${data.chains.length} chains (${sizeKb} KB)`);
+
+const warnings = plausibilityWarnings(data);
+if (warnings.length > 0) {
+  console.warn(`\n${warnings.length} item(s) look implausible. Check them against the source tables:`);
+  for (const w of warnings) console.warn(`  - ${w}`);
+}

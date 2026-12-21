@@ -63,8 +63,8 @@
       <div class="wrap hero-grid">
         <div class="hero-copy">
           <h1 id="hero-title">Proteína por caloria</h1>
-          <p class="hero-sub">g de proteína / 100 kcal · São Paulo</p>
-          <p class="hero-meta" id="dataset-meta">Carregando...</p>
+          <p class="hero-sub">Gramas de proteína a cada 100 kcal nas redes de fast food de São Paulo</p>
+          <p class="hero-meta" id="dataset-meta">Carregando…</p>
         </div>
 
         <aside class="spotlight" id="spotlight" aria-live="polite" aria-label="Melhor item atual">
@@ -100,7 +100,7 @@
           <h2 id="chains-title">Redes</h2>
           <div class="chain-bulk-actions">
             <button type="button" class="chip-btn" id="btn-select-all">Todas</button>
-            <button type="button" class="chip-btn" id="btn-clear-chains">Limpar</button>
+            <button type="button" class="chip-btn" id="btn-clear-chains">Nenhuma</button>
           </div>
         </div>
 
@@ -108,7 +108,7 @@
 
         <div class="blocked-banner" id="blocked-banner" hidden>
           <span id="blocked-banner-text"></span>
-          <a href="#fontes">Fontes</a>.
+          <a href="#fontes">fontes</a>.
         </div>
       </div>
     </section>
@@ -118,7 +118,7 @@
         <div class="section-head board-head">
           <div class="board-head-title">
             <h2 id="ranking-title">Ranking</h2>
-            <p class="section-sub" id="results-summary" aria-live="polite">Carregando...</p>
+            <p class="section-sub" id="results-summary" aria-live="polite">Carregando…</p>
           </div>
           <button
             type="button"
@@ -126,7 +126,7 @@
             role="switch"
             data-toggle="bunlessEstimate"
             aria-checked="false"
-            title="Desconta pão de referência (estimativa) nos sanduíches elegíveis"
+            title="Estima os sanduíches sem o pão"
           >
             <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
             <span>Sem pão</span>
@@ -138,7 +138,7 @@
           <div class="control-row">
             <div class="filter-group" role="group" aria-label="Categorias incluídas">
               <button type="button" class="toggle-chip" data-toggle="includeMains" aria-pressed="true">
-                Sanduíches e Pratos <span class="count-pill" data-cat-count="principal">0</span>
+                Sanduíches e pratos <span class="count-pill" data-cat-count="principal">0</span>
               </button>
               <button type="button" class="toggle-chip" data-toggle="includeSides" aria-pressed="true">
                 Acompanhamentos <span class="count-pill" data-cat-count="acompanhamento">0</span>
@@ -150,10 +150,13 @@
                 + Molhos <span class="count-pill" data-cat-count="molho">0</span>
               </button>
               <button type="button" class="toggle-chip" data-toggle="includeDesserts" aria-pressed="false">
-                + Sobremesas <span class="count-pill" data-cat-count="sobremesa">0</span>
+                + Sobremesas e shakes <span class="count-pill" data-cat-count="sobremesa">0</span>
               </button>
               <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
-                + Ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
+                + Adicionais e ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
+              </button>
+              <button type="button" class="toggle-chip" data-toggle="includeTinyItems" aria-pressed="false">
+                + Itens com menos de 50 kcal <span class="count-pill" data-cat-count="tiny">0</span>
               </button>
             </div>
           </div>
@@ -174,19 +177,19 @@
               <select id="min-protein-select"></select>
             </label>
 
-            <button type="button" class="chip-btn reset-btn" id="btn-reset-filters">Limpar</button>
+            <button type="button" class="chip-btn reset-btn" id="btn-reset-filters">Limpar filtros</button>
           </div>
         </div>
 
         <div class="bunless-banner" id="bunless-banner" hidden>
-          <strong>Estimativa sem pão:</strong>
-          desconta 145 kcal e 4,8 g prot (pão 50 g TBCA) nos hambúrgueres (no Bob's, extrapolado da fração de unidade do rótulo ANVISA) e o pão oficial no Subway.
+          <strong>Estimativa sem pão.</strong>
+          Nos hambúrgueres, tiramos um pão padrão de 50 g (145 kcal e 4,8 g de proteína, pela TBCA). No Subway, tiramos o pão oficial da rede. O Bob's informa valores por 100 g, então primeiro calculamos o sanduíche inteiro.
         </div>
 
         <div id="empty-state" class="empty-state" hidden>
           <h3 id="empty-title">Nenhum item</h3>
-          <p id="empty-desc">Ajuste as redes ou filtros acima.</p>
-          <button type="button" class="btn btn-sm" id="btn-empty-recover">Restaurar</button>
+          <p id="empty-desc">Ajuste as redes ou os filtros acima.</p>
+          <button type="button" class="btn btn-sm" id="btn-empty-recover">Restaurar padrão</button>
         </div>
 
         <div class="table-wrap" id="table-wrap">
@@ -232,7 +235,7 @@
         <div class="section-head">
           <h2 id="fontes-title">Fontes</h2>
           <p class="section-sub">
-            <code>(proteína ÷ kcal) × 100</code> · Tabelas oficiais no Brasil · Porção conforme cada rede
+            Conta: <code>(proteína ÷ kcal) × 100</code>, com valores das tabelas nutricionais oficiais de cada rede no Brasil, na porção que a rede informa.
           </p>
         </div>
         <div class="sources-grid" id="sources-grid"></div>

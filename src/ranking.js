@@ -18,6 +18,21 @@ export function toggleThemeValue(current) {
   return current === "dark" ? "light" : "dark";
 }
 
+/**
+ * Items under this many kcal are hidden from the ranking by default: labels round
+ * protein to whole grams, so tiny items (a 6 kcal tomato with "1 g") get noisy ratios.
+ */
+export const MIN_RANKED_KCAL = 50;
+
+/**
+ * True when an item falls under MIN_RANKED_KCAL. Missing or zero calories count as tiny.
+ * Pass the bunless-adjusted item when that estimate is active.
+ */
+export function isTinyItem(item) {
+  const cal = Number(item?.calories);
+  return !Number.isFinite(cal) || cal < MIN_RANKED_KCAL;
+}
+
 export const DEFAULT_INCLUDED_CATEGORIES = ["principal", "acompanhamento"];
 
 export const SORT_OPTIONS = [
@@ -41,9 +56,9 @@ export const MIN_PROTEIN_OPTIONS = [
  * - Subway: official Subway Brazil Pão Italiano Branco from menu.json (85 g / 15 cm).
  */
 export const BUN_ESTIMATE_REFS = {
-  burger: { calories: 145, protein_g: 4.8, label: "pão 50 g (TBCA)" },
-  subway15: { calories: 254, protein_g: 11, label: "Pão Italiano 15 cm (Subway)" },
-  subway30: { calories: 508, protein_g: 22, label: "Pão Italiano 30 cm (Subway)" },
+  burger: { grams: 50, calories: 145, protein_g: 4.8, label: "pão de 50 g, TBCA" },
+  subway15: { grams: 85, calories: 254, protein_g: 11, label: "Pão Italiano 15 cm do Subway" },
+  subway30: { grams: 170, calories: 508, protein_g: 22, label: "Pão Italiano 30 cm do Subway" },
 };
 
 /**
@@ -168,9 +183,14 @@ export function applyBunlessEstimate(item) {
   if (!Number.isFinite(newCalories) || newCalories <= 0 || !Number.isFinite(newProtein) || newProtein < 0) {
     return item;
   }
-  const adjustedServing = spec.unitFraction
-    ? `~${Math.max(1, spec.unitFraction.wholeGrams - 50)} g (1 un.)`
-    : item.serving;
+  // Weighed servings lose the bun's grams too; "Por porção" has no weight to adjust.
+  const servingGrams = Number(String(item.serving).match(/^(\d+)\s*g\b/)?.[1]);
+  let adjustedServing = item.serving;
+  if (spec.unitFraction) {
+    adjustedServing = `~${Math.max(1, spec.unitFraction.wholeGrams - spec.grams)} g (1 un.)`;
+  } else if (servingGrams > spec.grams) {
+    adjustedServing = `~${servingGrams - spec.grams} g`;
+  }
   return {
     ...item,
     serving: adjustedServing,
@@ -230,6 +250,7 @@ export function createDefaultState(chains) {
     includeSides: true,
     includeMains: true,
     bunlessEstimate: false,
+    includeTinyItems: false,
     sortBy: "ratio_desc",
     minProtein: 0,
     search: "",
@@ -263,6 +284,8 @@ export function sanitizeState(saved, chains) {
       typeof saved.includeIngredients === "boolean" ? saved.includeIngredients : defaults.includeIngredients,
     bunlessEstimate:
       typeof saved.bunlessEstimate === "boolean" ? saved.bunlessEstimate : defaults.bunlessEstimate,
+    includeTinyItems:
+      typeof saved.includeTinyItems === "boolean" ? saved.includeTinyItems : defaults.includeTinyItems,
     sortBy: validSorts.has(saved.sortBy) ? saved.sortBy : defaults.sortBy,
     minProtein: validMinProt.has(Number(saved.minProtein)) ? Number(saved.minProtein) : defaults.minProtein,
     search: typeof saved.search === "string" ? saved.search : "",
@@ -299,6 +322,7 @@ export function filterAndRankItems(items, state, chainMap = {}) {
     if (!categories.has(rawItem.category)) continue;
 
     const item = state.bunlessEstimate ? applyBunlessEstimate(rawItem) : rawItem;
+    if (!state.includeTinyItems && isTinyItem(item)) continue;
     if ((Number(item.protein_g) || 0) < minProt) continue;
 
     if (queryTokens.length > 0) {

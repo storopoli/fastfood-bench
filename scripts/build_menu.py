@@ -3,14 +3,23 @@
 Gera public/data/menu.json a partir das tabelas nutricionais oficiais do Brasil.
 
 Uso (a partir da raiz do repositório):
-  uv run --with pdfplumber --with rapidocr-onnxruntime python3 scripts/build_menu.py \
+  uv run --with pdfplumber python3 scripts/build_menu.py \
+    --mcdonalds-json /caminho/mcdonalds.json \
+    --habibs-pdf /caminho/tb_nutri.pdf \
     --bk-pdf /caminho/bk.pdf \
     --subway-pdf /caminho/subway.pdf \
     --giraffas-pdf /caminho/giraffas.pdf \
-    --bobs-ocr /caminho/bobs_ocr_raw.json
+    --bobs-ocr /caminho/bobs_ocr_raw.json \
+    --bobs-photos /caminho/bobs_photos.json \
+    --giraffas-catalog /caminho/giraffas_catalog.json \
+    --extra-photos /caminho/photos_bk_subway_habibs.json \
+    --out public/data/menu.json \
+    [--date AAAA-MM-DD]
 
-Também é possível baixar novamente as fontes públicas acessíveis com --fetch,
-ou importar manualmente o PDF do Habib's baixado de uma rede brasileira com --habibs-pdf.
+O script não baixa nada nem roda OCR: todas as entradas já devem estar no disco.
+--date define generated_at e checked_at (padrão: a data de hoje). Para reproduzir
+exatamente um menu.json já gerado, passe a data dele (ex.: --date 2026-12-18).
+O JSON do Bob's (--bobs-ocr) é o texto bruto já extraído dos rótulos ANVISA em PNG.
 """
 
 from __future__ import annotations
@@ -19,18 +28,14 @@ import argparse
 import datetime as dt
 import html
 import json
-import os
 import re
 import unicodedata
 import urllib.parse
-import urllib.request
 from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
 import pdfplumber
-
-TODAY = "2026-12-18"
 
 SOURCES = {
     "mcdonalds": {
@@ -41,8 +46,8 @@ SOURCES = {
         "accent": "#FFC72C",
         "source_url": "https://www.mcdonalds.com.br/cardapio",
         "source_type": "api",
-        "source_date": "2026-12-08 (última atualização na API oficial BR; coletado em 2026-12-18)",
-        "checked_at": TODAY,
+        "source_date": "2026-12-08 (última atualização na API oficial do Brasil; coletado em 2026-12-18)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "partial",
         "status_note": (
             "Coletado da API oficial do McDonald's Brasil (country=br). A tabela oficial mostra "
@@ -59,13 +64,14 @@ SOURCES = {
         "accent": "#F3C623",
         "source_url": "https://www.habibs.com.br/storage/pdf/tb_nutri.pdf",
         "source_type": "pdf",
-        "source_date": "2026-12 (Dezembro 2026; ModDate 2026-12-09)",
-        "checked_at": TODAY,
+        "source_date": "2026-12 (tabela de dezembro de 2026; PDF atualizado em 2026-12-09)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "ok",
         "status_note": (
-            "Tabela nutricional oficial completa do Habib's Brasil (Dezembro 2026, incluindo "
+            "Tabela nutricional oficial completa do Habib's Brasil (dezembro de 2026, incluindo "
             "salgados, sanduíches, pratos, pizzas, pratos árabes, bebidas, cafés e tabela de "
-            "sobremesas e sorvetes). Pratos, pizzas e beirutes são reportados por 100 g conforme rótulo oficial ANVISA."
+            "sobremesas e sorvetes). Pratos, pizzas, beirutes e alguns doces são informados por 100 g, e "
+            "caipirinhas, chás e vários milk-shakes por 100 ml, conforme o rótulo oficial ANVISA."
         ),
     },
     "burger-king": {
@@ -76,8 +82,8 @@ SOURCES = {
         "accent": "#F5EBDC",
         "source_url": "https://bk-media.burgerking.com.br/Tabela-Nutricional-Geral.pdf",
         "source_type": "pdf",
-        "source_date": "2024-01 (revisão no PDF; arquivo atualizado no servidor em 2026-07-29)",
-        "checked_at": TODAY,
+        "source_date": "2024-01 (tabela revisada em janeiro de 2024; PDF atualizado no servidor em 2026-07-29)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "ok",
         "status_note": "Tabela nutricional oficial completa do Burger King Brasil (PDF oficial).",
     },
@@ -89,8 +95,8 @@ SOURCES = {
         "accent": "#FFD100",
         "source_url": "https://bobs.com.br/cardapio",
         "source_type": "web",
-        "source_date": "2025-07 (indicado em bobs.com.br; verificado em 2026-12-18)",
-        "checked_at": TODAY,
+        "source_date": "2025-07 (data indicada em bobs.com.br; conferido em 2026-12-18)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "partial",
         "status_note": (
             "77 de 81 produtos do cardápio oficial em bobs.com.br têm tabela nutricional publicada. "
@@ -107,8 +113,8 @@ SOURCES = {
         "accent": "#FFC600",
         "source_url": "https://sbw-cms.zamp.com.br/Tabela_Nutricional_15_05_2026_a7b1fe9dee/Tabela_Nutricional_15_05_2026_a7b1fe9dee.pdf",
         "source_type": "pdf",
-        "source_date": "2026-10-15 (Enxoval Fixo 2026; arquivo de 15/05/2026 revisado em 15/10/2026)",
-        "checked_at": TODAY,
+        "source_date": "2026-10-15 (tabela Enxoval Fixo 2026, publicada em 2026-05-15 e revisada em 2026-10-15)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "ok",
         "status_note": (
             "Tabela oficial da Zamp/Subway Brasil (Enxoval Fixo 2026). Inclui 4 subs/saladas montados "
@@ -124,11 +130,11 @@ SOURCES = {
         "accent": "#FFB81C",
         "source_url": "https://www.giraffas.com.br/documentos/Tabela_Nutricional_A3_26.pdf",
         "source_type": "pdf",
-        "source_date": "2026-03 (Março/2026)",
-        "checked_at": TODAY,
+        "source_date": "2026-03 (tabela de março de 2026)",
+        "checked_at": None,  # filled in by main() from --date
         "status": "ok",
         "status_note": (
-            "Tabela nutricional oficial completa do Giraffas (Março/2026). Nos pratos principais, "
+            "Tabela nutricional oficial completa do Giraffas (março de 2026). Nos pratos principais, "
             "a tabela oficial informa apenas a porção de proteína (e molho/queijo quando indicado), "
             "sem os acompanhamentos escolhidos pelo cliente."
         ),
@@ -136,12 +142,12 @@ SOURCES = {
 }
 
 CATEGORIES = {
-    "principal": {"label": "Sanduíches e Pratos", "default_included": True},
+    "principal": {"label": "Sanduíches e pratos", "default_included": True},
     "acompanhamento": {"label": "Acompanhamentos", "default_included": True},
     "bebida": {"label": "Bebidas", "default_included": False},
     "molho": {"label": "Molhos", "default_included": False},
-    "sobremesa": {"label": "Sobremesas e Shakes", "default_included": False},
-    "ingrediente": {"label": "Adicionais e Ingredientes", "default_included": False},
+    "sobremesa": {"label": "Sobremesas e shakes", "default_included": False},
+    "ingrediente": {"label": "Adicionais e ingredientes", "default_included": False},
 }
 
 
@@ -395,7 +401,7 @@ GIRAFFAS_PHOTO_ALIASES = {
     "milk shake chocolate": "milk shake chocolate 400 ml",
     "milk shake crocante": "milk shake crocante 400 ml",
     "milk shake morango": "milk shake morango 400 ml",
-    "milk shake doce de leite bebidas": "milk shake doce de leite 400 ml",
+    "milk shake doce de leite": "milk shake doce de leite 400 ml",
     "sorvete baunilha casquinha": "casquinha baunilha",
     "sorvete chocolate casquinha": "casquinha chocolate",
     "sorvete misto casquinha": "casquinha mista",
@@ -469,139 +475,6 @@ def attach_giraffas_photos(items: list[dict[str, Any]], catalog_path: Path) -> i
     return matched
 
 
-BK_PHOTO_ALIASES = {
-    "chicken jr": "chicken junior",
-    "cheddar": "cheddar jr",
-    "bk chicken 4 unidades": "bk chicken",
-    "bk chicken 6 unidades": "bk chicken",
-    "bk chicken 10 unidades": "bk chicken",
-    "batata frita pequena": "batata frita",
-    "batata frita media": "batata frita",
-    "batata frita grande": "batata frita",
-    "bk balde de batatas": "balde de batata",
-    "onion rings media": "onion rings",
-    "onion rings grande": "onion rings",
-    "maionese bk": "sache de maionese",
-    "molho baconese": "sache de baconese",
-    "molho sabor cheddar": "molhao sabor cheddar",
-    "suco de laranja natural one": "suco natural one laranja",
-    "suco de uva natural one": "suco natural one uva",
-    "baldao de brownie": "balde de brownie",
-    "baldao de ovomaltine": "balde crocante",
-    "bk mix de ovomaltine": "bk mix crocante",
-    "shake especial crocante": "shake crocante",
-    "shake feito com nutella": "shake nutella",
-    "casquinha com nutella": "casquinha recheada com nutella",
-}
-
-SUBWAY_PHOTO_ALIASES = {
-    "presunto 2 fatias": "presunto",
-    "salame 3 fatias": "salame",
-    "pepperoni 3 fatias": "pepperoni",
-    "frango empanado": "empanado de frango",
-    "frango defumado com cream cheese": "frango defumado",
-    "pao integral": "integral fonte de fibras",
-    "pao 3 queijos": "3 queijos",
-    "pao italiano branco": "italiano branco",
-    "pao manteiga e alho": "manteiga e alho",
-    "pao parmesao e oregano": "parmesao e oregano",
-    "pao aveia e mel cobertura": "integral aveia e mel fonte de fibras",
-    "batata rustica com ervas finas": "batata rustica",
-    "cookie chocolate com gotas de chocolate": "cookie chocolate",
-    "cookie gotas de chocolate": "cookie tradicional",
-    "cookie recheado com brigadeiro": "cookie recheado",
-}
-
-HABIBS_PHOTO_ALIASES = {
-    "kibe": "kibe frito",
-    "minikibe com cremely": "minikibe cremely",
-    "bib sfiha folhada de carne com vinagrete e molho de alho": "esfiha folhada de carne com vinagrete e molho de alho",
-    "bib sfiha folhada de carne com cheddar e bacon": "esfiha folhada de carne com cheddar e bacon",
-    "batata super cheddar e bacon": "batata super cheedar bacon",
-    "batata frita 120 g": "batata grande 120g",
-    "batata frita 100 g": "batata grande 120g",
-    "batata frita 50 g": "batata grande 120g",
-    "batata com molho de alho": "fritas com molho de alho",
-    "file de frango a parmegiana com arroz e fritas": "file de frango a parmegiana com arroz",
-    "carne de panela com arroz feijao e farofa": "carne de panela",
-    "feijoada com arroz torresmo couve e farofa": "feijoada",
-    "kafta": "kafta 4 unidades",
-    "kafta com vinagrete com arroz batata e molho de alho": "kafta com arroz e fritas",
-    "minipao sirio": "1 minipao sirio 40 g",
-    "pastel de belem habib s": "pastel de belem",
-    "minichurro de doce de leite": "minichurros de doce de leite",
-    "esfiha folhada de m m s": "esfiha folhada de chocolate com m m s",
-    "esfiha folhada feita de baton": "esfiha folhada feita com baton",
-    "donuts recheado de doce de leite": "donuts com doce de leite",
-    "donuts tradicional": "donuts classico",
-    "milk shake cremosissimo de morango 300 ml": "milk shake de morango 300ml",
-    "milk shake cremosissimo de morango 500 ml": "milk shake de morango 300ml",
-    "milk shake soft morango 300 ml": "milk shake de morango 300ml",
-    "milk shake cremosissimo chocolate": "milk shake de chocolate 300ml",
-    "milk shake soft chocolate chocolatudo 300 ml": "milk shake de chocolate 300ml",
-    "suco de laranja": "suco de laranja 300ml",
-    "suco de abacaxi": "suco de abacaxi 300ml",
-    "suco de limao": "suco de limao 300ml",
-    "suco de maracuja": "suco de maracuja 300ml",
-    "suco de morango": "suco de morango 300ml",
-}
-
-
-def attach_extra_photos(items: list[dict[str, Any]], photos_path: Path) -> dict[str, int]:
-    raw = json.loads(photos_path.read_text(encoding="utf-8"))
-    counts = {"burger-king": 0, "subway": 0, "habibs": 0}
-
-    # Build lookup dicts per chain
-    bk_map: dict[str, str] = {}
-    for row in raw.get("burger-king") or []:
-        url = sanitize_image_url(row.get("image_url"))
-        if url:
-            bk_map.setdefault(norm_match_key(row.get("name")), url)
-
-    # For Subway, prefer ADICIONAIS/PAES/ACOMPANHAMENTOS over SANDUICHES when name collides (e.g. Presunto)
-    sub_primary: dict[str, str] = {}
-    sub_fallback: dict[str, str] = {}
-    for row in raw.get("subway") or []:
-        url = sanitize_image_url(row.get("image_url"))
-        if not url:
-            continue
-        k = norm_match_key(row.get("name"))
-        sec = norm_match_key(row.get("section"))
-        if sec in ("adicionais", "paes", "acompanhamentos"):
-            sub_primary.setdefault(k, url)
-        else:
-            sub_fallback.setdefault(k, url)
-
-    hab_map: dict[str, str] = {}
-    for row in raw.get("habibs") or []:
-        sec = norm_match_key(row.get("section"))
-        if sec in ("combos e promocoes", "kit habib s"):
-            continue
-        url = sanitize_image_url(row.get("image_url"))
-        if url:
-            hab_map.setdefault(norm_match_key(row.get("name")), url)
-
-    for it in items:
-        ch = it["chain"]
-        n = norm_match_key(it["name"])
-        url = None
-        if ch == "burger-king":
-            ak = BK_PHOTO_ALIASES.get(n, n)
-            url = bk_map.get(ak)
-        elif ch == "subway":
-            ak = SUBWAY_PHOTO_ALIASES.get(n, n)
-            url = sub_primary.get(ak) or sub_fallback.get(ak)
-        elif ch == "habibs":
-            ak = HABIBS_PHOTO_ALIASES.get(n, n)
-            url = hab_map.get(ak)
-
-        if url:
-            it["image_url"] = url
-            counts[ch] += 1
-
-    return counts
-
-
 # ---------------------------------------------------------------------------
 # 1. BURGER KING
 # ---------------------------------------------------------------------------
@@ -619,10 +492,10 @@ def parse_burger_king(pdf_path: Path) -> list[dict[str, Any]]:
                 if len(nonempty) >= 6 and "Porção" in nonempty[1]:
                     section = nonempty[0]
                     continue
-                if len(nonempty) < 6:
+                if len(nonempty) < 7:  # reads up to nonempty[6]
                     continue
 
-                name = nonempty[0]
+                name = nonempty[0].replace("H20H", "H2OH")  # PDF types a zero for the O
                 serving = nonempty[1]
                 kcal = parse_br_num(nonempty[2])
                 carbs = parse_br_num(nonempty[4])
@@ -637,6 +510,8 @@ def parse_burger_king(pdf_path: Path) -> list[dict[str, Any]]:
                     carbs = 0.0
                 if fat is None and nonempty[6] == "*":
                     fat = 0.0
+                if sodium is None and nonempty[-1] == "*":
+                    sodium = 0.0
 
                 # Pular linha duplicada de referência 100 g do Mega Stacker Cheddar 2.0
                 # (a porção completa 416 g já está em SANDUÍCHES DE CARNE)
@@ -752,12 +627,15 @@ def parse_subway(pdf_path: Path) -> list[dict[str, Any]]:
                 cat = "ingrediente"
                 note = "Queijo/lácteo individual (Monte seu Sub)"
                 if name == "Cheddar Cremoso":
-                    note = "Molho sabor cheddar · ingrediente (Monte seu Sub)"
+                    # Footnote 2 of the PDF: "Cheddar Cremoso: molho sabor cheddar."
+                    cat = "molho"
+                    note = "Molho sabor cheddar (Monte seu Sub)"
             elif sec_up == "VEGETAIS":
                 cat = "ingrediente"
                 note = "Vegetal individual (Monte seu Sub)"
             elif sec_up == "CONDIMENTOS E EXTRAS":
-                cat = "molho"
+                # Sal, orégano, azeite, vinagre, pimentas: seasonings, not sauces
+                cat = "ingrediente"
                 note = "Condimento/extra (Monte seu Sub)"
             else:
                 cat = "ingrediente"
@@ -855,7 +733,6 @@ def title_pt(text: str) -> str:
     # Polish brand spellings
     res = res.replace("Coca-cola", "Coca-Cola").replace("Milk-shake", "Milk-Shake")
     res = res.replace("X-bacon", "X-Bacon").replace("X-salada", "X-Salada").replace("X-egg", "X-Egg")
-    res = res.replace("Petit Gâteau", "Petit Gâteau")
     return res
 
 
@@ -870,6 +747,33 @@ def title_section_pt(sec: str) -> str:
     return title_pt(sec)
 
 
+GIRAFFAS_DESC_PROPER = {"ovomaltine": "Ovomaltine", "petit gâteau": "Petit Gâteau", "giraprato": "Giraprato"}
+
+
+def giraffas_desc(text: str) -> str:
+    """Turn an uppercase Giraffas PDF description into a sentence-case note.
+
+    "2 BIFES DE QUADRIL 85G CADA 2 LINGUIÇAS DE 60G CADA 1 COXA E SOBRECOXA DE 195G,"
+    -> "2 bifes de quadril de 85 g cada, 2 linguiças de 60 g cada, 1 coxa e sobrecoxa de 195 g"
+    """
+    s = title_pt(text).lower()
+    for low, proper in GIRAFFAS_DESC_PROPER.items():
+        s = s.replace(low, proper)
+    s = re.sub(r"(\d+(?:,\d+)?)\s*(g|ml)\b", r"\1 \2", s)
+    # "picanha fatiada 150 g" -> "picanha fatiada de 150 g"
+    s = re.sub(
+        r"([a-zà-ÿ]+) (\d+(?:,\d+)? (?:g|ml)\b)",
+        lambda m: m.group(0) if m.group(1) in ("de", "com", "e") else f"{m.group(1)} de {m.group(2)}",
+        s,
+    )
+    # "cada" only makes sense for two or more pieces: "1 picanha de 220 g cada" -> "1 picanha de 220 g"
+    s = re.sub(r"(?:^|(?<=, ))(1 [^,]*? \d+ g) cada\b", r"\1", s)
+    # Comma between enumerated pieces: "... 60 g cada 1 coxa" -> "... 60 g cada, 1 coxa"
+    s = re.sub(r"\b(g|cada) (\d+ )", r"\1, \2", s)
+    s = re.sub(r"\s+,", ",", s).strip(" .,;")
+    return s[:1].upper() + s[1:]
+
+
 def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str, str, str | None]:
     s = raw_name.strip()
     s = re.sub(r"^\*+\s*", "", s).strip()
@@ -882,7 +786,7 @@ def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str,
     if "GIRABOX" not in s.upper():
         m_comp = re.search(r"\(([^)]*\+[^)]*)\)", s)
         if m_comp:
-            extra_desc = title_pt(m_comp.group(1))
+            extra_desc = giraffas_desc(m_comp.group(1))
             s = (s[: m_comp.start()] + " " + s[m_comp.end() :]).strip()
             s = re.sub(r"\s+", " ", s)
 
@@ -898,7 +802,7 @@ def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str,
         before = s[: m_paren_wt.start()].strip()
         after = s[m_paren_wt.end() :].strip()
         if after and len(after) > 12:
-            extra_desc = title_pt(after) if not extra_desc else f"{extra_desc} · {title_pt(after)}"
+            extra_desc = giraffas_desc(after) if not extra_desc else f"{extra_desc} · {giraffas_desc(after)}"
             s = before
         else:
             s = (before + " " + after).strip()
@@ -930,6 +834,9 @@ def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str,
 
     s = re.sub(r"\s+", " ", s).strip(" -–,")
     # Prefix milk-shake flavor names with "Milk-Shake de ..."
+    if section == "MILK-SHAKE":
+        # DOCE DE LEITE shares its row with the BEBIDAS header in the PDF
+        s = re.sub(r"\s+BEBIDAS$", "", s, flags=re.I)
     if section == "MILK-SHAKE" and not s.upper().startswith("MILK"):
         s = f"MILK-SHAKE {s}"
     if "GIRABOX" in s.upper() and s.startswith("("):
@@ -937,6 +844,7 @@ def extract_giraffas_name_and_serving(raw_name: str, section: str) -> tuple[str,
         if m_g:
             s = f"{m_g.group(2)} {m_g.group(1)}"
     name = title_pt(s)
+    name = re.sub(r" porção Giraprato$", " (porção Giraprato)", name)
     # Use comma-decimal in serving display for Portuguese? Keep clean standard ("36,5 g")
     serving = re.sub(r"(\d)\.(\d)", r"\1,\2", serving)
     return name, serving, extra_desc
@@ -1061,7 +969,13 @@ def parse_giraffas(pdf_path: Path) -> list[dict[str, Any]]:
                         note_parts.append("Apenas a proteína (sem acompanhamentos)")
                     elif section == "ESTROGONOFE E PARMEGIANA":
                         cat = "principal"
-                        note_parts.append("Apenas proteína e molho/queijo (sem acompanhamentos)")
+                        # The PDF names the parts, e.g. "(PROTEÍNA + QUEIJO + MOLHO)": fold them
+                        # into one note instead of repeating them next to a generic one.
+                        parts = [p.strip().lower() for p in (extra_desc or "").split("+") if p.strip()]
+                        if len(parts) >= 2 and parts[0] == "proteína":
+                            note_parts = [f"Apenas {', '.join(parts[:-1])} e {parts[-1]} (sem acompanhamentos)"]
+                        else:
+                            note_parts.append("Apenas proteína e molho/queijo (sem acompanhamentos)")
                     elif section in ("DO TAMANHO DA SUA FOME", "BURGER E CHICKEN"):
                         cat = "principal"
                         note_parts.append("Sanduíche calculado sem molho")
@@ -1140,27 +1054,36 @@ def parse_giraffas(pdf_path: Path) -> list[dict[str, Any]]:
                     if matched_sec and header_y > val_line[0]["top"]:
                         section = matched_sec
 
-    # Deduplicate exact repeats across Giraffas PDF sections (prefer main/canonical section order)
-    # Example: "Molho Defumado 40 g" appears 4x, "Picanha Fatiada 150 g" appears 2x, etc.
-    seen: dict[tuple[str, str, Any, Any], dict[str, Any]] = {}
+    # Deduplicate rows the PDF repeats across sections: same item (modulo "Adicional",
+    # "de", "Especial", "porção Giraprato" wording) at the same weight with the same numbers.
+    # e.g. "Adicional Cheddar 40 g" / "Adicional de Cheddar 40 g", "Maionese Caseira 40 g" /
+    # "Maionese Especial Caseira 40 g", "Mandioca Frita 90 g" / "Mandioca Frita 90 g (4 unidades)".
+    # Different items that happen to share numbers (Bife Ancho / Picanha Fatiada 150 g) stay.
+    # Of two repeats, keep the fuller name, and the regular menu row over the Giraprato one.
+    def preference(it: dict[str, Any]) -> tuple[bool, int]:
+        return ("Giraprato" not in it["name"], len(it["name"]))
+
+    seen: dict[tuple[Any, ...], int] = {}
     deduped: list[dict[str, Any]] = []
-    # Normalize minor spelling variants of the same repeated item in Giraffas PDF
     for it in raw_items:
         norm_name = slugify(
-            re.sub(r"\b(adicional|de|especial|porcao|giraprato|pc)\b", "", it["name"], flags=re.I)
+            re.sub(r"\b(adicional|de|especial|porção|porcao|giraprato|pç)\b", "", it["name"], flags=re.I)
         )
-        # Keep distinct if same serving/macros but genuinely different item (e.g. Bife Ancho 150g vs Picanha Fatiada 150g)
-        key = (slugify(it["name"]), it["serving"], it["calories"], it["protein_g"])
-        # Also collapse exact same macro+serving repeats like "Adicional Cheddar 40 g" / "Adicional de Cheddar 40 g" / "Molho Cheddar 40 g"
+        key = (
+            norm_name,
+            it["serving"].split("(")[0].strip(),
+            it["calories"],
+            it["protein_g"],
+            it["carbs_g"],
+            it["fat_g"],
+            it["sodium_mg"],
+        )
         if key in seen:
+            pos = seen[key]
+            if preference(it) > preference(deduped[pos]):
+                deduped[pos] = it
             continue
-        # Collapse "Adicional Cheddar" vs "Adicional de Cheddar"
-        if it["name"] == "Adicional Cheddar" and it["serving"] == "40 g":
-            continue
-        # Collapse "Maionese Caseira 40 g" (Happy Hour) if "Maionese Especial Caseira 40 g" already or vice versa
-        if it["name"] == "Maionese Caseira" and it["serving"] == "40 g":
-            continue
-        seen[key] = it
+        seen[key] = len(deduped)
         deduped.append(it)
     return deduped
 
@@ -1291,6 +1214,9 @@ def parse_bobs_ocr(ocr_json_path: Path) -> list[dict[str, Any]]:
                 u = m_u.group(1).strip()
                 u = re.sub(r"(\d)(unidade|copo|da)", r"\1 \2", u, flags=re.I)
                 u = re.sub(r"porc[aãä]o", "porção", u, flags=re.I)
+            # The coffee labels come out of OCR as "(6 2/3 da porção)", "(1 1/9 daporção)":
+            # no readable household measure there, so drop it rather than show garbage.
+            if m_u and not re.search(r"da\s*porção", u, re.I):
                 if len(data_cols) == 1 and serving == "100 g":
                     note = f"Valores oficiais por 100 g ({u})"
                 else:
@@ -1374,7 +1300,9 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                             r"Informa[çc][ãa]o Nutricional|^Por[çc][ãa]o\s*(de|:)", l, re.I
                         ):
                             in_table = True
-                            if re.search(r"Por[çc][ãa]o", l, re.I):
+                            # "... - Porção: 125 g (1 unidade)", "... Porção 48 g (1 unidade)" or,
+                            # without the word, "Informação Nutricional - 100 g (1/3 de unidade)"
+                            if re.search(r"Por[çc][ãa]o|Nutricional\s*-\s*\d", l, re.I):
                                 porcao_line = l
                             continue
                         if not in_table:
@@ -1416,7 +1344,7 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                     col_tokens = re.findall(r"\d+(?:[.,]\d+)?\s*(?:g|ml)", hdr_joined, re.I)
 
                     m_por = re.search(
-                        r"Por[çc][ãa]o(?:\s+de|\s*:)\s*([\d,.]+\s*(?:g|ml)(?:\s*\([^)]+\))?)",
+                        r"(?:Por[çc][ãa]o(?:\s+de|\s*:)?|Nutricional\s*-)\s*([\d,.]+\s*(?:g|ml)(?:\s*\([^)]+\))?)",
                         porcao_line,
                         re.I,
                     )
@@ -1424,6 +1352,8 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                     serving = re.sub(r"\(\s+", "(", serving)
                     serving = re.sub(r"\s+\)", ")", serving)
                     serving = re.sub(r"(\d)\s*(g|ml)\b", lambda m: f"{m.group(1)} {m.group(2).lower()}", serving, flags=re.I)
+                    # The PDF writes both "1/3 de unidade" and "1/3 unidade"; keep the short form
+                    serving = re.sub(r"(\d+\s*/\s*\d+)\s+de\s+", r"\1 ", serving)
 
                     if len(col_tokens) >= 2:
                         p_idx = 1
@@ -1435,12 +1365,14 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                     def get_val(line: str, idx: int, is_kcal: bool = False) -> float | None:
                         if not line:
                             return None
+                        # Unit next to each value ("150kcal - 628kJ 8", "38g 12"): take the
+                        # idx-th value carrying the unit, so kcal and macros come from the same column.
                         if is_kcal and "kcal" in line.lower() and "(kcal)" not in line.lower():
-                            m = re.search(r"(\d+(?:[.,]\d+)?)\s*kcal", line, re.I)
-                            return parse_br_num(m.group(1)) if m else None
+                            vals = re.findall(r"(\d+(?:[.,]\d+)?)\s*kcal", line, re.I)
+                            return parse_br_num(vals[idx]) if idx < len(vals) else None
                         if not is_kcal and "(" not in line:
-                            m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:g|mg)", line, re.I)
-                            return parse_br_num(m.group(1)) if m else None
+                            vals = re.findall(r"(\d+(?:[.,]\d+)?)\s*(?:g|mg)\b", line, re.I)
+                            return parse_br_num(vals[idx]) if idx < len(vals) else None
                         tail = re.sub(r"^.*?\((?:kcal|g|mg)\)\s*", "", line, flags=re.I)
                         nums = re.findall(r"\d+(?:[.,]\d+)?", tail)
                         return parse_br_num(nums[idx]) if idx < len(nums) else None
@@ -1456,13 +1388,27 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                     up = raw_name.upper()
                     note = None
                     if len(col_tokens) == 1 and col_tokens[0].lower().startswith("100"):
-                        # Keep clean serving weight and put fractional unit into note (like Bob's)
-                        m_sp = re.match(r"^([\d,.]+\s*(?:g|ml))\s*\(([^)]+)\)$", serving, re.I)
-                        if m_sp and ("/" in m_sp.group(2) or "fatia" in m_sp.group(2).lower()):
-                            serving = m_sp.group(1)
-                            note = f"Valores oficiais por {m_sp.group(1)} ({m_sp.group(2)})"
-                        elif serving.lower().startswith("100"):
-                            note = f"Valores oficiais por {serving} (referência ANVISA)"
+                        # Only a 100 g / 100 ml column: the values are per that column, whatever the
+                        # "Porção" line says (Tabule: "Porção: 218 g"; caipirinhas: "100 g" over a
+                        # 100 ml column). Keep the column as serving, the portion text in the note.
+                        base = re.sub(r"(\d)\s*(g|ml)\b", lambda m: f"{m.group(1)} {m.group(2).lower()}", col_tokens[0], flags=re.I)
+                        m_sp = re.match(r"^([\d,.]+)\s*(?:g|ml)\s*(?:\(([^)]+)\))?$", serving, re.I)
+                        portion_num = parse_br_num(m_sp.group(1)) if m_sp else None
+                        unit_desc = m_sp.group(2) if m_sp else None
+                        if portion_num is not None and portion_num != 100:
+                            portion = serving.split("(")[0].strip()
+                            desc = f"porção de {portion}" + (f", {unit_desc}" if unit_desc else "")
+                            serving = base
+                            note = f"Valores oficiais por {base} ({desc})"
+                        elif unit_desc and ("/" in unit_desc or "fatia" in unit_desc.lower()):
+                            serving = base
+                            note = f"Valores oficiais por {base} ({unit_desc})"
+                        elif unit_desc:
+                            # The whole unit weighs 100 g (Batata Frita 100 g): a real portion
+                            serving = f"{base} ({unit_desc})"
+                        else:
+                            serving = base
+                            note = f"Valores oficiais por {base} (referência ANVISA)"
 
                     # Categorize & assign official section
                     if pno >= 14:
@@ -1500,7 +1446,8 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                     ):
                         cat = "sobremesa"
                         sec = "Sorvetes Velosa" if "VELOSA" in up else "Sobremesas"
-                    elif any(k in up for k in ("BATATA", "ARROZ BRANCO", "BABAGANUCHE", "COALHADA SECA", "COUVERT ÁRABE", "HOMUS", "MINIPÃO SÍRIO", "TABULE")):
+                    # "Kafta com ... Batata" is a plate, not a side; the KAFTA rule further down handles it.
+                    elif "KAFTA" not in up and any(k in up for k in ("BATATA", "ARROZ BRANCO", "BABAGANUCHE", "COALHADA SECA", "COUVERT ÁRABE", "HOMUS", "MINIPÃO SÍRIO", "TABULE")):
                         cat = "acompanhamento"
                         sec = "Pratos Árabes" if pno >= 6 else ("Pratos" if pno == 5 else "Salgados")
                     elif any(k in up for k in ("BIB’SFIHA", "BIB'SFIHA", "MINIKIBE", "PASTEL DE", "KIBE")):
@@ -1520,14 +1467,14 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
                         sec = "Pratos"
 
                     name = title_pt(raw_name)
+                    # "Milk-Shake Soft Morango 300 Ml" -> "Milk-Shake Soft Morango (300 ml)"
+                    name = re.sub(r"\s(\d+)\s*Ml$", r" (\1 ml)", name)
                     # Fix specific brand casings
                     name = (
                         name.replace("Bib’sfiha", "Bib'sfiha")
-                        .replace("Bib'sfiha", "Bib'sfiha")
                         .replace("M&m’s®", "M&M's®")
                         .replace("M&m's®", "M&M's®")
                         .replace("Habib’s", "Habib's")
-                        .replace("3 Corações", "3 Corações")
                         .replace("Petit Gateau", "Petit Gâteau")
                     )
 
@@ -1572,6 +1519,14 @@ def parse_habibs(pdf_path: Path) -> list[dict[str, Any]]:
 # ---------------------------------------------------------------------------
 # 6. MCDONALD'S BRASIL (official api-middleware-mcd.mcdonaldscupones.com BR JSON)
 # ---------------------------------------------------------------------------
+# Typos in the API's product names (the ids keep the old slugs, see LEGACY_IDS)
+MCD_NAME_FIXES = [
+    (re.compile(r"\bCapuccino\b"), "Cappuccino"),
+    (re.compile(r"\bLeite em Po\b"), "Leite em Pó"),
+    (re.compile(r"\bBrabissímo\b"), "Brabíssimo"),
+    (re.compile(r"\bM\.Fruit sabor uva\b"), "M.Fruit sabor Uva"),
+]
+
 MCD_CAT_ORDER = [
     "Sanduíches de Carne Bovina",
     "Família Tasty",
@@ -1603,6 +1558,8 @@ def parse_mcdonalds(json_path: Path) -> list[dict[str, Any]]:
             name = re.sub(r"\s+", " ", str(row.get("name") or "")).strip()
             if not name:
                 continue
+            for pat, good in MCD_NAME_FIXES:
+                name = pat.sub(good, name)
 
             kcal = parse_br_num(row.get("calories"))
             prot = parse_br_num(row.get("proteins"))
@@ -1700,11 +1657,21 @@ def parse_mcdonalds(json_path: Path) -> list[dict[str, Any]]:
     return items
 
 
+# Items renamed after their id was published: keep the old id so links and saved state hold.
+LEGACY_IDS = {
+    "mcdonalds-cappuccino-200ml": "mcdonalds-capuccino-200ml",
+    "mcdonalds-cappuccino-300ml": "mcdonalds-capuccino-300ml",
+    "giraffas-milk-shake-doce-de-leite": "giraffas-milk-shake-doce-de-leite-bebidas",
+    "burger-king-h2oh-limao": "burger-king-h20h-limao",
+}
+
+
 def assign_unique_ids(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
     used: dict[str, int] = {}
     out = []
     for it in items:
         base = f"{it['chain']}-{slugify(it['name'])}"
+        base = LEGACY_IDS.get(base, base)
         if base in used:
             # Disambiguate by serving size first
             cand = f"{base}-{slugify(it['serving'].split('(')[0])}"
@@ -1727,19 +1694,23 @@ def main() -> None:
     parser.add_argument("--subway-pdf", type=Path, required=True)
     parser.add_argument("--giraffas-pdf", type=Path, required=True)
     parser.add_argument("--bobs-ocr", type=Path, required=True)
-    parser.add_argument("--habibs-pdf", type=Path, default=None)
-    parser.add_argument("--mcdonalds-json", type=Path, default=None)
+    parser.add_argument("--habibs-pdf", type=Path, required=True)
+    parser.add_argument("--mcdonalds-json", type=Path, required=True)
     parser.add_argument("--bobs-photos", type=Path, default=None)
     parser.add_argument("--giraffas-catalog", type=Path, default=None)
     parser.add_argument("--extra-photos", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=Path("public/data/menu.json"))
+    parser.add_argument(
+        "--date",
+        type=lambda s: dt.date.fromisoformat(s).isoformat(),
+        default=dt.date.today().isoformat(),
+        help="Data AAAA-MM-DD gravada em generated_at e checked_at (padrão: hoje).",
+    )
     args = parser.parse_args()
 
     all_items: list[dict[str, Any]] = []
-    if args.mcdonalds_json:
-        all_items.extend(parse_mcdonalds(args.mcdonalds_json))
-    if args.habibs_pdf:
-        all_items.extend(parse_habibs(args.habibs_pdf))
+    all_items.extend(parse_mcdonalds(args.mcdonalds_json))
+    all_items.extend(parse_habibs(args.habibs_pdf))
     all_items.extend(parse_burger_king(args.bk_pdf))
     all_items.extend(parse_bobs_ocr(args.bobs_ocr))
     all_items.extend(parse_subway(args.subway_pdf))
@@ -1774,7 +1745,10 @@ def main() -> None:
     chains_out = []
     for cid in ["mcdonalds", "habibs", "burger-king", "bobs", "subway", "giraffas"]:
         meta = dict(SOURCES[cid])
+        meta["checked_at"] = args.date
         meta["item_count"] = counts.get(cid, 0)
+        if meta["item_count"] == 0:
+            raise SystemExit(f"Nenhum item extraído para {meta['name']}: confira o arquivo de entrada.")
         chains_out.append(meta)
 
     payload = {
@@ -1786,7 +1760,7 @@ def main() -> None:
         "city": "São Paulo, Brasil",
         "metric": "protein_per_100_kcal",
         "unit": "g de proteína por 100 kcal",
-        "generated_at": TODAY,
+        "generated_at": args.date,
         "categories": CATEGORIES,
         "chains": chains_out,
         "item_count": len(all_items),
