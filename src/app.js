@@ -2,13 +2,17 @@ import {
   MIN_PROTEIN_OPTIONS,
   SORT_OPTIONS,
   STORAGE_KEY,
+  MIN_RANKED_KCAL,
   THEME_STORAGE_KEY,
+  applyBunlessEstimate,
   createDefaultState,
   filterAndRankItems,
   formatGrams,
   formatIsoDatePtBr,
   formatKcal,
   formatRatio,
+  getActiveCategories,
+  isTinyItem,
   resolveTheme,
   sanitizeState,
   toggleThemeValue,
@@ -96,6 +100,40 @@ function closeLightbox() {
   lastLightboxTrigger = null;
 }
 
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  'input:not([disabled]):not([type="hidden"])',
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  '[tabindex]:not([tabindex="-1"])',
+].join(",");
+
+// aria-modal only tells assistive tech; keep Tab and Shift+Tab cycling inside the open dialog.
+function trapLightboxFocus(e) {
+  if (!els.lightbox || els.lightbox.hidden) return;
+  const focusable = [...els.lightbox.querySelectorAll(FOCUSABLE_SELECTOR)].filter(
+    (el) => !el.hidden && el.getClientRects().length > 0
+  );
+  if (focusable.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  const current = document.activeElement;
+  const inside = els.lightbox.contains(current);
+  if (e.shiftKey) {
+    if (!inside || current === first) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (!inside || current === last) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 function applyTheme(theme, persist = false) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -103,10 +141,11 @@ function applyTheme(theme, persist = false) {
     meta.setAttribute("content", theme === "dark" ? "#0F1311" : "#0B6E4F");
   }
   if (els.themeToggle) {
+    // The label names the action, so no aria-pressed: "pressed" plus a label that
+    // flips with state would announce the opposite of what is on screen.
     const nextLabel = theme === "dark" ? "Ativar modo claro" : "Ativar modo escuro";
     els.themeToggle.setAttribute("aria-label", nextLabel);
     els.themeToggle.setAttribute("title", nextLabel);
-    els.themeToggle.setAttribute("aria-pressed", String(theme === "dark"));
   }
   if (persist) {
     try {
@@ -228,7 +267,7 @@ function compactItemNote(note) {
   if (note === "Adicional individual") return "";
   if (note.includes("(Monte seu Sub)")) return "Monte seu Sub";
   if (note.includes("Méqui 1000")) return "Méqui 1000";
-  if (note.length > 42) return `${note.slice(0, 39)}...`;
+  if (note.length > 42) return `${note.slice(0, 41)}…`;
   return note;
 }
 
@@ -279,13 +318,17 @@ function syncControlsFromState() {
 
 function renderChains() {
   const selected = new Set(state.selectedChains);
+  // Re-rendering replaces the buttons, so remember which one had keyboard focus.
+  const focusedChainId = els.chainGrid.contains(document.activeElement)
+    ? document.activeElement.dataset.chainId
+    : null;
 
   els.chainGrid.innerHTML = dataset.chains
     .map((c) => {
       const isSelected = selected.has(c.id);
       const isBlocked = c.item_count === 0;
       const metaText = isBlocked
-        ? "0 itens · WAF"
+        ? "Sem dados"
         : `${c.item_count} ${c.item_count === 1 ? "item" : "itens"}`;
 
       return `
@@ -307,18 +350,26 @@ function renderChains() {
     })
     .join("");
 
+  if (focusedChainId) {
+    els.chainGrid.querySelector(`[data-chain-id="${CSS.escape(focusedChainId)}"]`)?.focus();
+  }
+
   const blockedSelected = dataset.chains.filter((c) => selected.has(c.id) && c.item_count === 0);
   if (blockedSelected.length > 0) {
     const names = blockedSelected.map((c) => c.name).join(" e ");
-    els.blockedBannerText.textContent = `${names}: sem dados disponíveis (WAF). `;
+    els.blockedBannerText.textContent = `${names}: o site da rede bloqueou a coleta, então não há itens. Veja as `;
     els.blockedBanner.hidden = false;
   } else {
     els.blockedBanner.hidden = true;
   }
 }
 
+// Category pills count what that chip adds to the ranking, so while tiny items are
+// hidden they are left out of the category pills and counted only in the "tiny" pill.
+// With no search or protein floor, the pressed chips' pills add up to the result count.
 function updateCategoryCounts() {
   const selected = new Set(state.selectedChains);
+  const activeCategories = getActiveCategories(state);
   const counts = {
     principal: 0,
     acompanhamento: 0,
@@ -326,12 +377,17 @@ function updateCategoryCounts() {
     molho: 0,
     sobremesa: 0,
     ingrediente: 0,
+    tiny: 0,
   };
-  for (const item of dataset.items) {
-    if (!selected.has(item.chain)) continue;
-    if (Object.prototype.hasOwnProperty.call(counts, item.category)) {
-      counts[item.category] += 1;
-    }
+  for (const rawItem of dataset.items) {
+    if (!selected.has(rawItem.chain)) continue;
+    if (!Object.prototype.hasOwnProperty.call(counts, rawItem.category)) continue;
+    // Same calories the ranking filters on: bunless-adjusted when that mode is on.
+    const item = state.bunlessEstimate ? applyBunlessEstimate(rawItem) : rawItem;
+    const tiny = isTinyItem(item);
+    if (tiny && activeCategories.has(rawItem.category)) counts.tiny += 1;
+    if (tiny && !state.includeTinyItems) continue;
+    counts[rawItem.category] += 1;
   }
   document.querySelectorAll("[data-cat-count]").forEach((el) => {
     const cat = el.dataset.catCount;
@@ -340,8 +396,12 @@ function updateCategoryCounts() {
 }
 
 function renderSpotlight(ranked) {
-  const best = ranked.find((item) => item.protein_per_100_kcal !== null);
-  if (!best) {
+  // The spotlight always shows the best ratio, whatever sort order the table uses.
+  const byRatio = ranked
+    .filter((i) => i.protein_per_100_kcal !== null)
+    .sort((a, b) => b.protein_per_100_kcal - a.protein_per_100_kcal || b.protein_g - a.protein_g);
+  const top = byRatio[0];
+  if (!top) {
     els.heroRank.textContent = "Sem itens";
     els.heroChain.innerHTML = "";
     els.heroThumb.hidden = true;
@@ -353,15 +413,13 @@ function renderSpotlight(ranked) {
     return;
   }
 
-  const byRatio = [...ranked]
-    .filter((i) => i.protein_per_100_kcal !== null)
-    .sort((a, b) => b.protein_per_100_kcal - a.protein_per_100_kcal || b.protein_g - a.protein_g);
-  const top = byRatio[0];
-  const barPct = Math.min(100, Math.round((top.protein_per_100_kcal / 25) * 100));
+  // 25 g of protein per 100 kcal means every calorie comes from protein (4 kcal/g),
+  // so the bar shows the share of calories from protein. The table bars use the same scale.
+  const barPct = top.protein_cal_share;
 
   els.heroRank.textContent = top.is_bunless_estimate
-    ? `Nº 1 · Sem pão (est.) · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`
-    : `Nº 1 · ${ranked.length} ${ranked.length === 1 ? "item" : "itens"}`;
+    ? `Nº 1 de ${ranked.length} · sem pão (est.)`
+    : `Nº 1 de ${ranked.length}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
   const estPrefix = top.is_bunless_estimate ? "~" : "";
   const heroChainName = chainMap[top.chain]?.name ?? top.chain;
@@ -380,7 +438,7 @@ function renderSpotlight(ranked) {
   els.heroName.textContent = top.name;
   els.heroRatio.textContent = `${estPrefix}${formatRatio(top.protein_per_100_kcal)}`;
   els.heroBar.style.width = `${barPct}%`;
-  els.heroMeta.textContent = `${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} prot · ${top.protein_cal_share}% kcal`;
+  els.heroMeta.textContent = `${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} de proteína · ${top.protein_cal_share}% das calorias vêm da proteína`;
 }
 
 function renderTable(ranked) {
@@ -408,7 +466,15 @@ function renderTable(ranked) {
       els.emptyDesc.textContent = "Ative outra rede acima.";
     } else {
       els.emptyTitle.textContent = "Nenhum item encontrado";
-      els.emptyDesc.textContent = "Ajuste a busca ou os filtros.";
+      const hiddenTiny = state.includeTinyItems
+        ? 0
+        : filterAndRankItems(dataset.items, { ...state, includeTinyItems: true }, chainMap).length;
+      els.emptyDesc.textContent =
+        hiddenTiny > 0
+          ? `${hiddenTiny} ${hiddenTiny === 1 ? "item com" : "itens com"} menos de ${MIN_RANKED_KCAL} kcal ${
+              hiddenTiny === 1 ? "está escondido" : "estão escondidos"
+            }. Ative “+ Itens com menos de ${MIN_RANKED_KCAL} kcal” ou ajuste a busca.`
+          : "Ajuste a busca ou os filtros.";
     }
     return;
   }
@@ -417,16 +483,12 @@ function renderTable(ranked) {
   els.tableWrap.hidden = false;
 
   const slice = ranked.slice(0, visibleLimit);
-  const maxRatio = Math.max(
-    1,
-    ...ranked.map((item) => (item.protein_per_100_kcal !== null ? item.protein_per_100_kcal : 0))
-  );
 
   els.tbody.innerHTML = slice
     .map((item, index) => {
       const rank = index + 1;
       const ratio = item.protein_per_100_kcal;
-      const fillPct = ratio !== null ? Math.min(100, Math.round((ratio / maxRatio) * 100)) : 0;
+      const fillPct = ratio !== null ? item.protein_cal_share : 0;
       const isTop = rank === 1 && state.sortBy === "ratio_desc";
       const catLabel = dataset.categories[item.category]?.label ?? item.category;
       const showSection =
@@ -436,8 +498,8 @@ function renderTable(ranked) {
       const estPrefix = isEst ? "~" : "";
       const estTitle = isEst
         ? item.bun_deduction.unitFraction
-          ? `Estimativa sem pão: extrapolado de 100 g (${item.bun_deduction.unitFraction.label}, ~${item.bun_deduction.unitFraction.wholeGrams} g/un.) menos ${formatKcal(item.bun_deduction.calories)} kcal e ${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)} / ${item.official_serving}.`
-          : `Estimativa sem pão: -${formatKcal(item.bun_deduction.calories)} kcal e -${formatGrams(item.bun_deduction.protein_g)} (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal, ${formatGrams(item.official_protein_g)}.`
+          ? `Estimativa sem pão. O rótulo vale para 100 g (${item.bun_deduction.unitFraction.label}), então calculamos o sanduíche inteiro (~${item.bun_deduction.unitFraction.wholeGrams} g) e tiramos ${formatKcal(item.bun_deduction.calories)} kcal e ${formatGrams(item.bun_deduction.protein_g)} de proteína (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal e ${formatGrams(item.official_protein_g)} em ${item.official_serving}.`
+          : `Estimativa sem pão: tiramos ${formatKcal(item.bun_deduction.calories)} kcal e ${formatGrams(item.bun_deduction.protein_g)} de proteína (${item.bun_deduction.label}). Oficial: ${formatKcal(item.official_calories)} kcal e ${formatGrams(item.official_protein_g)} em ${item.official_serving}.`
         : "";
 
       return `
@@ -493,7 +555,7 @@ function renderTable(ranked) {
 }
 
 function renderSourcesAndApi() {
-  els.datasetMeta.textContent = `${dataset.item_count} itens · ${dataset.chains.length} redes · ${formatIsoDatePtBr(
+  els.datasetMeta.textContent = `${dataset.item_count} itens de ${dataset.chains.length} redes, dados de ${formatIsoDatePtBr(
     dataset.generated_at
   )}`;
 
@@ -591,6 +653,10 @@ function bindEvents() {
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeLightbox();
+      return;
+    }
+    if (e.key === "Tab") {
+      trapLightboxFocus(e);
     }
   });
 
@@ -684,7 +750,7 @@ function bindEvents() {
         els.btnCopyCurl.textContent = "Copiar curl";
       }, 1800);
     } catch {
-      els.btnCopyCurl.textContent = "Selecione ao lado";
+      els.btnCopyCurl.textContent = "Copie manualmente";
     }
   });
 }
@@ -702,9 +768,16 @@ async function init() {
     bindEvents();
     update();
   } catch (err) {
-    els.datasetMeta.textContent = "Erro ao carregar menu.json";
-    els.heroName.textContent = "Erro ao carregar dados";
-    els.heroMeta.textContent = err.message;
+    els.datasetMeta.textContent = "Não foi possível carregar os dados";
+    els.resultsSummary.textContent = "";
+    els.heroRank.textContent = "";
+    els.heroName.textContent = "Dados indisponíveis";
+    els.heroMeta.textContent = `menu.json: ${err.message}`;
+    els.emptyTitle.textContent = "Não foi possível carregar menu.json";
+    els.emptyDesc.textContent = "Recarregue a página. Se o erro continuar, o arquivo pode estar fora do ar.";
+    // bindEvents() never ran, so wire the button here and make it reload.
+    els.btnEmptyRecover.textContent = "Recarregar";
+    els.btnEmptyRecover.addEventListener("click", () => window.location.reload());
     els.emptyState.hidden = false;
     els.tableWrap.hidden = true;
   }

@@ -19,8 +19,6 @@
   --warn-bg: #FFF7ED;
   --warn-border: #FDBA74;
   --warn-ink: #9A3412;
-  --status-ok-bg: #E6F4EE;
-  --status-ok-ink: #08523B;
   --status-partial-bg: #FFF6DC;
   --status-partial-ink: #854D0E;
   --spotlight-border: #121212;
@@ -56,8 +54,6 @@
   --warn-bg: rgba(234, 88, 12, 0.15);
   --warn-border: #C2410C;
   --warn-ink: #FDBA74;
-  --status-ok-bg: rgba(52, 211, 153, 0.16);
-  --status-ok-ink: #6EE7B7;
   --status-partial-bg: rgba(245, 184, 46, 0.16);
   --status-partial-ink: #FCD34D;
   --spotlight-border: #3E4D45;
@@ -658,7 +654,7 @@ code {
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
 }
 
 .toggle-chip:hover {

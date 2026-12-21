@@ -162,12 +162,16 @@ test("bunless estimate adjusts eligible whole sandwiches without mutating menu.j
   assert.equal(sub15.calories, 170);
   assert.equal(sub15.protein_g, 28);
   assert.equal(sub15.official_calories, 424);
+  // Weighed servings lose the bread's 85 g; unweighed ones ("Por porção") stay as-is
+  assert.equal(sub15.official_serving, "312 g");
+  assert.equal(sub15.serving, "~227 g");
 
   // McDonald's Big Mac uses TBCA 50 g reference bun (-145 kcal, -4.8 g prot)
   const bigMac = ranked.find((i) => i.chain === "mcdonalds" && i.name === "Big Mac");
   assert.ok(bigMac && bigMac.is_bunless_estimate);
   assert.equal(bigMac.calories, 379);
   assert.equal(bigMac.protein_g, 21.2);
+  assert.equal(bigMac.serving, "Por porção");
 
   // Original dataset item remains untouched
   const rawBigMac = dataset.items.find((i) => i.chain === "mcdonalds" && i.name === "Big Mac");

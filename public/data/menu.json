@@ -7,7 +7,7 @@
   "generated_at": "2026-12-18",
   "categories": {
     "principal": {
-      "label": "Sanduíches e Pratos",
+      "label": "Sanduíches e pratos",
       "default_included": true
     },
     "acompanhamento": {
@@ -23,11 +23,11 @@
       "default_included": false
     },
     "sobremesa": {
-      "label": "Sobremesas e Shakes",
+      "label": "Sobremesas e shakes",
       "default_included": false
     },
     "ingrediente": {
-      "label": "Adicionais e Ingredientes",
+      "label": "Adicionais e ingredientes",
       "default_included": false
     }
   },
@@ -40,7 +40,7 @@
       "accent": "#FFC72C",
       "source_url": "https://www.mcdonalds.com.br/cardapio",
       "source_type": "api",
-      "source_date": "2026-12-08 (última atualização na API oficial BR; coletado em 2026-12-18)",
+      "source_date": "2026-12-08 (última atualização na API oficial do Brasil; coletado em 2026-12-18)",
       "checked_at": "2026-12-18",
       "status": "partial",
       "status_note": "Coletado da API oficial do McDonald's Brasil (country=br). A tabela oficial mostra valores por porção sem peso em gramas. Três bebidas sem dados nutricionais completos na API (Coca-Cola 400ml, Coca-Cola Zero Açúcar 400ml e Água gaseificada) e os combos Méqui Box e McOferta (sem tabela nutricional própria) foram omitidos.",
@@ -54,10 +54,10 @@
       "accent": "#F3C623",
       "source_url": "https://www.habibs.com.br/storage/pdf/tb_nutri.pdf",
       "source_type": "pdf",
-      "source_date": "2026-12 (Dezembro 2026; ModDate 2026-12-09)",
+      "source_date": "2026-12 (tabela de dezembro de 2026; PDF atualizado em 2026-12-09)",
       "checked_at": "2026-12-18",
       "status": "ok",
-      "status_note": "Tabela nutricional oficial completa do Habib's Brasil (Dezembro 2026, incluindo salgados, sanduíches, pratos, pizzas, pratos árabes, bebidas, cafés e tabela de sobremesas e sorvetes). Pratos, pizzas e beirutes são reportados por 100 g conforme rótulo oficial ANVISA.",
+      "status_note": "Tabela nutricional oficial completa do Habib's Brasil (dezembro de 2026, incluindo salgados, sanduíches, pratos, pizzas, pratos árabes, bebidas, cafés e tabela de sobremesas e sorvetes). Pratos, pizzas, beirutes e alguns doces são informados por 100 g, e caipirinhas, chás e vários milk-shakes por 100 ml, conforme o rótulo oficial ANVISA.",
       "item_count": 174
     },
     {
@@ -68,7 +68,7 @@
       "accent": "#F5EBDC",
       "source_url": "https://bk-media.burgerking.com.br/Tabela-Nutricional-Geral.pdf",
       "source_type": "pdf",
-      "source_date": "2024-01 (revisão no PDF; arquivo atualizado no servidor em 2026-07-29)",
+      "source_date": "2024-01 (tabela revisada em janeiro de 2024; PDF atualizado no servidor em 2026-07-29)",
       "checked_at": "2026-12-18",
       "status": "ok",
       "status_note": "Tabela nutricional oficial completa do Burger King Brasil (PDF oficial).",
@@ -82,7 +82,7 @@
       "accent": "#FFD100",
       "source_url": "https://bobs.com.br/cardapio",
       "source_type": "web",
-      "source_date": "2025-07 (indicado em bobs.com.br; verificado em 2026-12-18)",
+      "source_date": "2025-07 (data indicada em bobs.com.br; conferido em 2026-12-18)",
       "checked_at": "2026-12-18",
       "status": "partial",
       "status_note": "77 de 81 produtos do cardápio oficial em bobs.com.br têm tabela nutricional publicada. Quatro itens de café da manhã estão sem tabela no site (Cappuccino com Creme de Leite em Pó, Cappuccino com Nuts, Choco Bob's e Pão de Queijo com Nuts). Os sanduíches são informados por 100 g, seguindo o rótulo oficial ANVISA.",
@@ -96,7 +96,7 @@
       "accent": "#FFC600",
       "source_url": "https://sbw-cms.zamp.com.br/Tabela_Nutricional_15_05_2026_a7b1fe9dee/Tabela_Nutricional_15_05_2026_a7b1fe9dee.pdf",
       "source_type": "pdf",
-      "source_date": "2026-10-15 (Enxoval Fixo 2026; arquivo de 15/05/2026 revisado em 15/10/2026)",
+      "source_date": "2026-10-15 (tabela Enxoval Fixo 2026, publicada em 2026-05-15 e revisada em 2026-10-15)",
       "checked_at": "2026-12-18",
       "status": "ok",
       "status_note": "Tabela oficial da Zamp/Subway Brasil (Enxoval Fixo 2026). Inclui 4 subs/saladas montados e todos os ingredientes individuais (proteínas, pães, queijos, vegetais, molhos e acompanhamentos) para montar seu Sub.",
@@ -110,14 +110,14 @@
       "accent": "#FFB81C",
       "source_url": "https://www.giraffas.com.br/documentos/Tabela_Nutricional_A3_26.pdf",
       "source_type": "pdf",
-      "source_date": "2026-03 (Março/2026)",
+      "source_date": "2026-03 (tabela de março de 2026)",
       "checked_at": "2026-12-18",
       "status": "ok",
-      "status_note": "Tabela nutricional oficial completa do Giraffas (Março/2026). Nos pratos principais, a tabela oficial informa apenas a porção de proteína (e molho/queijo quando indicado), sem os acompanhamentos escolhidos pelo cliente.",
-      "item_count": 179
+      "status_note": "Tabela nutricional oficial completa do Giraffas (março de 2026). Nos pratos principais, a tabela oficial informa apenas a porção de proteína (e molho/queijo quando indicado), sem os acompanhamentos escolhidos pelo cliente.",
+      "item_count": 177
     }
   ],
-  "item_count": 759,
+  "item_count": 757,
   "items": [
     {
       "id": "subway-presunto-2-fatias",
@@ -580,7 +580,7 @@
       "fat_g": 20,
       "sodium_mg": 1804,
       "protein_per_100_kcal": 10.85,
-      "note": "Proteína + Queijo + Molho · Apenas proteína e molho/queijo (sem acompanhamentos)",
+      "note": "Apenas proteína, queijo e molho (sem acompanhamentos)",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i8415x260929.png"
     },
     {
@@ -708,7 +708,7 @@
       "fat_g": 60,
       "sodium_mg": 2886,
       "protein_per_100_kcal": 9.6,
-      "note": "2 Bifes de Quadril 85G Cada 2 Linguiças de 60G Cada 1 Coxa e Sobrecoxa de 195G, · Porção para compartilhar",
+      "note": "2 bifes de quadril de 85 g cada, 2 linguiças de 60 g cada, 1 coxa e sobrecoxa de 195 g · Porção para compartilhar",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i6088x261021.png"
     },
     {
@@ -820,7 +820,7 @@
       "fat_g": 57,
       "sodium_mg": 3755,
       "protein_per_100_kcal": 8.94,
-      "note": "Sassami de Frango + Linguiça Acebolada + Picanha 150G · Porção Happy Hour",
+      "note": "Sassami de frango + linguiça acebolada + picanha de 150 g · Porção Happy Hour",
       "image_url": null
     },
     {
@@ -900,7 +900,7 @@
       "fat_g": 70,
       "sodium_mg": 3241,
       "protein_per_100_kcal": 8.67,
-      "note": "2 Picanhas de 100G Cada, 2 Linguiças de 60G Cada 1 Coxa e Sobrecoxa de 195G. · Porção para compartilhar",
+      "note": "2 picanhas de 100 g cada, 2 linguiças de 60 g cada, 1 coxa e sobrecoxa de 195 g · Porção para compartilhar",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i3990x260413.png"
     },
     {
@@ -932,7 +932,7 @@
       "fat_g": 75,
       "sodium_mg": 3689,
       "protein_per_100_kcal": 8.47,
-      "note": "1 Picanha de 220G Cada 1 Porção de Picanha Fatiada 150G e Uma Picanha de 100G · Porção para compartilhar",
+      "note": "1 picanha de 220 g, 1 porção de picanha fatiada de 150 g e uma picanha de 100 g · Porção para compartilhar",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i8271x260930.png"
     },
     {
@@ -1092,7 +1092,7 @@
       "fat_g": 40,
       "sodium_mg": 1927,
       "protein_per_100_kcal": 8.03,
-      "note": "Proteína + Queijo + Molho · Apenas proteína e molho/queijo (sem acompanhamentos)",
+      "note": "Apenas proteína, queijo e molho (sem acompanhamentos)",
       "image_url": null
     },
     {
@@ -1156,7 +1156,7 @@
       "fat_g": 23,
       "sodium_mg": 972,
       "protein_per_100_kcal": 7.79,
-      "note": "Bife de Quadril + Linguiça Suína · Apenas a proteína (sem acompanhamentos)",
+      "note": "Bife de quadril + linguiça suína · Apenas a proteína (sem acompanhamentos)",
       "image_url": null
     },
     {
@@ -1540,7 +1540,7 @@
       "fat_g": 36,
       "sodium_mg": 73,
       "protein_per_100_kcal": 6.23,
-      "note": "Proteína + Molho · Apenas proteína e molho/queijo (sem acompanhamentos)",
+      "note": "Apenas proteína e molho (sem acompanhamentos)",
       "image_url": null
     },
     {
@@ -1930,7 +1930,7 @@
     {
       "id": "mcdonalds-capuccino-300ml",
       "chain": "mcdonalds",
-      "name": "Capuccino 300ml",
+      "name": "Cappuccino 300ml",
       "category": "bebida",
       "section": "Café da Manhã",
       "serving": "Por porção",
@@ -2090,7 +2090,7 @@
     {
       "id": "mcdonalds-capuccino-200ml",
       "chain": "mcdonalds",
-      "name": "Capuccino 200ml",
+      "name": "Cappuccino 200ml",
       "category": "bebida",
       "section": "Café da Manhã",
       "serving": "Por porção",
@@ -2212,7 +2212,7 @@
       "fat_g": 35,
       "sodium_mg": 536,
       "protein_per_100_kcal": 5.46,
-      "note": "Proteína + Molho · Apenas proteína e molho/queijo (sem acompanhamentos)",
+      "note": "Apenas proteína e molho (sem acompanhamentos)",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i1361x260929.png"
     },
     {
@@ -2685,7 +2685,7 @@
       "name": "Café com Leite",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (1 1/9 da porção)",
+      "serving": "200 ml",
       "calories": 20,
       "protein_g": 1,
       "carbs_g": 2,
@@ -2852,7 +2852,7 @@
       "fat_g": 20,
       "sodium_mg": 977,
       "protein_per_100_kcal": 4.9,
-      "note": "Steak de Legumes + Queijo + Molho",
+      "note": "Steak de legumes + queijo + molho",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i4402x260929p.png"
     },
     {
@@ -2932,7 +2932,7 @@
       "fat_g": 26,
       "sodium_mg": 1244,
       "protein_per_100_kcal": 4.83,
-      "note": "Proteína + Queijo + Molho · Apenas proteína e molho/queijo (sem acompanhamentos)",
+      "note": "Apenas proteína, queijo e molho (sem acompanhamentos)",
       "image_url": null
     },
     {
@@ -3069,7 +3069,7 @@
       "name": "Cappuccino",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (6 2/3 da porção)",
+      "serving": "200 ml",
       "calories": 19,
       "protein_g": 0.9,
       "carbs_g": 1.9,
@@ -3092,7 +3092,7 @@
       "fat_g": 4.3,
       "sodium_mg": 311,
       "protein_per_100_kcal": 4.73,
-      "note": "Valores oficiais por 100 g (10/47 de unidade)",
+      "note": "Valores oficiais por 100 g (10/47 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66246_grid_fundo_1.jpg"
     },
     {
@@ -3146,7 +3146,7 @@
     {
       "id": "mcdonalds-brabo-brabissimo-carne",
       "chain": "mcdonalds",
-      "name": "Brabo Brabissímo Carne",
+      "name": "Brabo Brabíssimo Carne",
       "category": "principal",
       "section": "Sanduíches de Carne Bovina",
       "serving": "Por porção",
@@ -3252,7 +3252,7 @@
       "fat_g": 5.3,
       "sodium_mg": 321,
       "protein_per_100_kcal": 4.63,
-      "note": "Valores oficiais por 100 g (20/123 de unidade)",
+      "note": "Valores oficiais por 100 g (20/123 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/73333_grid_fundo_1.png"
     },
     {
@@ -3268,7 +3268,7 @@
       "fat_g": 12,
       "sodium_mg": 773,
       "protein_per_100_kcal": 4.62,
-      "note": "Valores oficiais por 100 g (1 + 7/43 de fatia)",
+      "note": "Valores oficiais por 100 g (1 + 7/43 fatia)",
       "image_url": null
     },
     {
@@ -3300,7 +3300,7 @@
       "fat_g": 11,
       "sodium_mg": 747,
       "protein_per_100_kcal": 4.56,
-      "note": "Valores oficiais por 100 g (1 + 3/47 de fatia)",
+      "note": "Valores oficiais por 100 g (1 + 3/47 fatia)",
       "image_url": null
     },
     {
@@ -3348,7 +3348,7 @@
       "fat_g": 23,
       "sodium_mg": 444,
       "protein_per_100_kcal": 4.5,
-      "note": "Valores oficiais por 100 g (5/28 de unidade)",
+      "note": "Valores oficiais por 100 g (5/28 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/65911_grid_fundo_1.png"
     },
     {
@@ -3752,22 +3752,6 @@
       "image_url": null
     },
     {
-      "id": "giraffas-feijao-preto-porcao-giraprato",
-      "chain": "giraffas",
-      "name": "Feijão Preto porção Giraprato",
-      "category": "acompanhamento",
-      "section": "Giraprato",
-      "serving": "120 g",
-      "calories": 178,
-      "protein_g": 7.3,
-      "carbs_g": 20,
-      "fat_g": 4.4,
-      "sodium_mg": 234,
-      "protein_per_100_kcal": 4.1,
-      "note": null,
-      "image_url": null
-    },
-    {
       "id": "bobs-bob-s-burger",
       "chain": "bobs",
       "name": "Bob's Burger",
@@ -3812,7 +3796,7 @@
       "fat_g": 21,
       "sodium_mg": 643,
       "protein_per_100_kcal": 4.03,
-      "note": "Valores oficiais por 100 g (10/27 de unidade)",
+      "note": "Valores oficiais por 100 g (10/27 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66264_grid_fundo_1.png"
     },
     {
@@ -3962,7 +3946,7 @@
     {
       "id": "giraffas-feijao-carioca-porcao-giraprato",
       "chain": "giraffas",
-      "name": "Feijão Carioca porção Giraprato",
+      "name": "Feijão Carioca (porção Giraprato)",
       "category": "acompanhamento",
       "section": "Giraprato",
       "serving": "100 g",
@@ -4116,13 +4100,13 @@
       "fat_g": 12,
       "sodium_mg": 947,
       "protein_per_100_kcal": 3.76,
-      "note": "Valores oficiais por 100 g (1 + 3/47 de fatia)",
+      "note": "Valores oficiais por 100 g (1 + 3/47 fatia)",
       "image_url": null
     },
     {
       "id": "mcdonalds-brabo-brabissimo-1-carne",
       "chain": "mcdonalds",
-      "name": "Brabo Brabissímo 1 Carne",
+      "name": "Brabo Brabíssimo 1 Carne",
       "category": "principal",
       "section": "Sanduíches de Carne Bovina",
       "serving": "Por porção",
@@ -4468,7 +4452,7 @@
       "fat_g": 13,
       "sodium_mg": 424,
       "protein_per_100_kcal": 3.27,
-      "note": "Valores oficiais por 100 g (10/53 de unidade)",
+      "note": "Valores oficiais por 100 g (10/53 unidade)",
       "image_url": null
     },
     {
@@ -4477,7 +4461,7 @@
       "name": "Chocolate Quente",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "180 ml (1/7 da porção)",
+      "serving": "180 ml",
       "calories": 202,
       "protein_g": 6.6,
       "carbs_g": 29,
@@ -4539,7 +4523,7 @@
       "id": "subway-cheddar-cremoso",
       "chain": "subway",
       "name": "Cheddar Cremoso",
-      "category": "ingrediente",
+      "category": "molho",
       "section": "Lácteos",
       "serving": "74 g",
       "calories": 159,
@@ -4548,7 +4532,7 @@
       "fat_g": 13,
       "sodium_mg": 795,
       "protein_per_100_kcal": 3.14,
-      "note": "Molho sabor cheddar · ingrediente (Monte seu Sub)",
+      "note": "Molho sabor cheddar (Monte seu Sub)",
       "image_url": "https://sbw-cms.zamp.com.br/foto_desktop_adicionais_cheddar_cremoso_a4069b9ec1/foto_desktop_adicionais_cheddar_cremoso_a4069b9ec1.png"
     },
     {
@@ -4699,7 +4683,7 @@
       "id": "habibs-kafta-com-vinagrete-com-arroz-batata-e-molho-de-alho",
       "chain": "habibs",
       "name": "Kafta com Vinagrete com Arroz, Batata e Molho de Alho",
-      "category": "acompanhamento",
+      "category": "principal",
       "section": "Pratos Árabes",
       "serving": "100 g",
       "calories": 216,
@@ -4756,7 +4740,7 @@
       "fat_g": 10,
       "sodium_mg": 429,
       "protein_per_100_kcal": 2.87,
-      "note": "Valores oficiais por 100 g (5/24 de unidade)",
+      "note": "Valores oficiais por 100 g (5/24 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66244_grid_fundo_1.jpg"
     },
     {
@@ -4932,7 +4916,7 @@
       "fat_g": 29,
       "sodium_mg": 634,
       "protein_per_100_kcal": 2.65,
-      "note": "Steak de Legumes + Alface + Pão",
+      "note": "Steak de legumes + alface + pão",
       "image_url": "https://imgjgracia.blob.core.windows.net/www/i4399x260930.png"
     },
     {
@@ -5482,7 +5466,7 @@
     {
       "id": "habibs-milk-shake-soft-doce-de-leite-300-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Doce de Leite 300 Ml",
+      "name": "Milk-Shake Soft Doce de Leite (300 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -5492,13 +5476,13 @@
       "fat_g": 5.7,
       "sodium_mg": 75,
       "protein_per_100_kcal": 2.28,
-      "note": "Valores oficiais por 100 ml (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": null
     },
     {
       "id": "habibs-milk-shake-soft-doce-de-leite-500-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Doce de Leite 500 Ml",
+      "name": "Milk-Shake Soft Doce de Leite (500 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -5508,13 +5492,13 @@
       "fat_g": 5.7,
       "sodium_mg": 75,
       "protein_per_100_kcal": 2.28,
-      "note": "Valores oficiais por 100 ml (1/5 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/5 unidade)",
       "image_url": null
     },
     {
       "id": "giraffas-arroz-com-brocolis-porcao-giraprato",
       "chain": "giraffas",
-      "name": "Arroz com Brócolis porção Giraprato",
+      "name": "Arroz com Brócolis (porção Giraprato)",
       "category": "acompanhamento",
       "section": "Giraprato",
       "serving": "100 g",
@@ -5738,7 +5722,7 @@
     {
       "id": "giraffas-arroz-integral-porcao-giraprato",
       "chain": "giraffas",
-      "name": "Arroz Integral porção Giraprato",
+      "name": "Arroz Integral (porção Giraprato)",
       "category": "acompanhamento",
       "section": "Giraprato",
       "serving": "100 g",
@@ -5844,7 +5828,7 @@
       "fat_g": 13,
       "sodium_mg": 433,
       "protein_per_100_kcal": 2.14,
-      "note": "Valores oficiais por 100 g (1/3 de unidade)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/73369_grid_fundo_1.png"
     },
     {
@@ -5930,7 +5914,7 @@
     {
       "id": "mcdonalds-mcflurry-feito-com-kit-kat-e-leite-em-po-mais-querido-do-brasil",
       "chain": "mcdonalds",
-      "name": "McFlurry feito com Kit Kat e Leite em Po Mais Querido do Brasil",
+      "name": "McFlurry feito com Kit Kat e Leite em Pó Mais Querido do Brasil",
       "category": "sobremesa",
       "section": "Sobremesas",
       "serving": "Por porção",
@@ -6026,7 +6010,7 @@
     {
       "id": "habibs-milk-shake-soft-chocolate-chocolatudo-300-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Chocolate - Chocolatudo 300 Ml",
+      "name": "Milk-Shake Soft Chocolate - Chocolatudo (300 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -6036,13 +6020,13 @@
       "fat_g": 5.2,
       "sodium_mg": 92,
       "protein_per_100_kcal": 2.1,
-      "note": "Valores oficiais por 100 ml (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66504_grid_fundo_1.jpg"
     },
     {
       "id": "habibs-milk-shake-soft-chocolate-chocolatudo-500-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Chocolate - Chocolatudo 500 Ml",
+      "name": "Milk-Shake Soft Chocolate - Chocolatudo (500 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -6052,7 +6036,7 @@
       "fat_g": 5.2,
       "sodium_mg": 92,
       "protein_per_100_kcal": 2.1,
-      "note": "Valores oficiais por 100 ml (1/5 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/5 unidade)",
       "image_url": null
     },
     {
@@ -6397,7 +6381,7 @@
       "name": "Torta Crocante",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "64 g",
+      "serving": "64 g (1 unidade)",
       "calories": 262,
       "protein_g": 5.3,
       "carbs_g": 28,
@@ -6420,7 +6404,7 @@
       "fat_g": 9.3,
       "sodium_mg": 70,
       "protein_per_100_kcal": 2.02,
-      "note": "Valores oficiais por 100 ml (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66504_grid_fundo_1.jpg"
     },
     {
@@ -6938,7 +6922,7 @@
     {
       "id": "giraffas-arroz-branco-porcao-giraprato",
       "chain": "giraffas",
-      "name": "Arroz Branco porção Giraprato",
+      "name": "Arroz Branco (porção Giraprato)",
       "category": "acompanhamento",
       "section": "Giraprato",
       "serving": "100 g",
@@ -7012,7 +6996,7 @@
       "fat_g": 8.5,
       "sodium_mg": 58,
       "protein_per_100_kcal": 1.81,
-      "note": "Valores oficiais por 100 ml (1/2 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/2 unidade)",
       "image_url": null
     },
     {
@@ -7220,7 +7204,7 @@
       "fat_g": 13,
       "sodium_mg": 63,
       "protein_per_100_kcal": 1.73,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": null
     },
     {
@@ -7236,7 +7220,7 @@
       "fat_g": 13,
       "sodium_mg": 63,
       "protein_per_100_kcal": 1.73,
-      "note": "Valores oficiais por 100 g (referência ANVISA)",
+      "note": "Valores oficiais por 100 g (1/3 unidade)",
       "image_url": null
     },
     {
@@ -7565,14 +7549,14 @@
       "name": "Tabule",
       "category": "acompanhamento",
       "section": "Pratos Árabes",
-      "serving": "218 g",
+      "serving": "100 g",
       "calories": 234,
       "protein_g": 3.8,
       "carbs_g": 27,
       "fat_g": 12,
       "sodium_mg": 783,
       "protein_per_100_kcal": 1.62,
-      "note": null,
+      "note": "Valores oficiais por 100 g (porção de 218 g)",
       "image_url": "https://www.habibs.com.br/storage/products/images/67416_grid_fundo_1.png"
     },
     {
@@ -7714,7 +7698,7 @@
       "protein_g": 2,
       "carbs_g": 30,
       "fat_g": 0,
-      "sodium_mg": null,
+      "sodium_mg": 0,
       "protein_per_100_kcal": 1.57,
       "note": null,
       "image_url": "https://d3sn2rlrwxy0ce.cloudfront.net/site_Suco_Laranja.png?mtime=20260512091847&focal=none"
@@ -7866,7 +7850,7 @@
     {
       "id": "habibs-milk-shake-soft-morango-300-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Morango 300 Ml",
+      "name": "Milk-Shake Soft Morango (300 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -7876,13 +7860,13 @@
       "fat_g": 4.4,
       "sodium_mg": 51,
       "protein_per_100_kcal": 1.54,
-      "note": "Valores oficiais por 100 ml (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": "https://www.habibs.com.br/storage/products/images/66503_grid_fundo_1.jpg"
     },
     {
       "id": "habibs-milk-shake-soft-morango-500-ml",
       "chain": "habibs",
-      "name": "Milk-Shake Soft Morango 500 Ml",
+      "name": "Milk-Shake Soft Morango (500 ml)",
       "category": "sobremesa",
       "section": "Sobremesas Soft",
       "serving": "100 ml",
@@ -7892,7 +7876,7 @@
       "fat_g": 4.4,
       "sodium_mg": 51,
       "protein_per_100_kcal": 1.54,
-      "note": "Valores oficiais por 100 ml (1/5 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/5 unidade)",
       "image_url": null
     },
     {
@@ -7965,7 +7949,7 @@
       "name": "Donuts Tradicional",
       "category": "sobremesa",
       "section": "Sobremesas",
-      "serving": "48 g",
+      "serving": "48 g (1 unidade)",
       "calories": 161,
       "protein_g": 2.4,
       "carbs_g": 26,
@@ -8170,7 +8154,7 @@
     {
       "id": "giraffas-milk-shake-doce-de-leite-bebidas",
       "chain": "giraffas",
-      "name": "Milk-Shake Doce de Leite Bebidas",
+      "name": "Milk-Shake Doce de Leite",
       "category": "sobremesa",
       "section": "Milk-Shake",
       "serving": "400 ml",
@@ -9812,7 +9796,7 @@
       "fat_g": 11,
       "sodium_mg": 209,
       "protein_per_100_kcal": 0.97,
-      "note": "Valores oficiais por 100 g (1 unidade) (referência ANVISA)",
+      "note": null,
       "image_url": "https://www.habibs.com.br/storage/products/images/67604_grid_fundo_1.jpg"
     },
     {
@@ -10072,22 +10056,6 @@
       "image_url": null
     },
     {
-      "id": "giraffas-mandioca-frita-90-g",
-      "chain": "giraffas",
-      "name": "Mandioca Frita",
-      "category": "acompanhamento",
-      "section": "Giraprato",
-      "serving": "90 g (4 unidades)",
-      "calories": 151,
-      "protein_g": 1.2,
-      "carbs_g": 32,
-      "fat_g": 1.8,
-      "sodium_mg": 213,
-      "protein_per_100_kcal": 0.79,
-      "note": null,
-      "image_url": null
-    },
-    {
       "id": "mcdonalds-molho-barbecue",
       "chain": "mcdonalds",
       "name": "Molho Barbecue",
@@ -10266,7 +10234,7 @@
     {
       "id": "mcdonalds-m-fruit-sabor-uva-300ml",
       "chain": "mcdonalds",
-      "name": "M.Fruit sabor uva 300ml",
+      "name": "M.Fruit sabor Uva 300ml",
       "category": "bebida",
       "section": "Bebidas Frias",
       "serving": "Por porção",
@@ -10282,7 +10250,7 @@
     {
       "id": "mcdonalds-m-fruit-sabor-uva-500ml",
       "chain": "mcdonalds",
-      "name": "M.Fruit sabor uva 500ml",
+      "name": "M.Fruit sabor Uva 500ml",
       "category": "bebida",
       "section": "Bebidas Frias",
       "serving": "Por porção",
@@ -10555,7 +10523,7 @@
       "id": "subway-azeite",
       "chain": "subway",
       "name": "Azeite",
-      "category": "molho",
+      "category": "ingrediente",
       "section": "Condimentos e Extras",
       "serving": "3,5 g",
       "calories": 29,
@@ -10669,14 +10637,14 @@
       "name": "Caipirinha de Limão com Cachaça",
       "category": "bebida",
       "section": "Bebidas",
-      "serving": "100 g",
+      "serving": "100 ml",
       "calories": 163,
       "protein_g": 0,
       "carbs_g": 21,
       "fat_g": 0,
       "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 g (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": null
     },
     {
@@ -10685,14 +10653,14 @@
       "name": "Caipirinha de Limão com Vodka",
       "category": "bebida",
       "section": "Bebidas",
-      "serving": "100 g",
+      "serving": "100 ml",
       "calories": 169,
       "protein_g": 0,
       "carbs_g": 21,
       "fat_g": 0,
       "sodium_mg": 46,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 g (1/3 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/3 unidade)",
       "image_url": null
     },
     {
@@ -10701,14 +10669,14 @@
       "name": "Caipirinha de Maracujá com Cachaça",
       "category": "bebida",
       "section": "Bebidas",
-      "serving": "100 g",
+      "serving": "100 ml",
       "calories": 163,
       "protein_g": 0,
       "carbs_g": 21,
       "fat_g": 0,
       "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 g (1/2 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/2 unidade)",
       "image_url": null
     },
     {
@@ -10733,14 +10701,14 @@
       "name": "Caipirinha de Morango com Cachaça",
       "category": "bebida",
       "section": "Bebidas",
-      "serving": "100 g",
+      "serving": "100 ml",
       "calories": 129,
       "protein_g": 0,
       "carbs_g": 18,
       "fat_g": 0,
       "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 g (1/2 de unidade)",
+      "note": "Valores oficiais por 100 ml (1/2 unidade)",
       "image_url": null
     },
     {
@@ -10836,7 +10804,7 @@
       "fat_g": 0,
       "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 ml (1/5 de caneca)",
+      "note": "Valores oficiais por 100 ml (1/5 caneca)",
       "image_url": null
     },
     {
@@ -10852,7 +10820,7 @@
       "fat_g": 0,
       "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
-      "note": "Valores oficiais por 100 ml (1/5 de caneca)",
+      "note": "Valores oficiais por 100 ml (1/5 caneca)",
       "image_url": null
     },
     {
@@ -11405,7 +11373,7 @@
       "name": "Macchiato",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (1 1/9 da porção)",
+      "serving": "200 ml",
       "calories": 9.4,
       "protein_g": 0,
       "carbs_g": 1,
@@ -11485,7 +11453,7 @@
       "name": "Mocaccino",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (1 1/9 daporção)",
+      "serving": "200 ml",
       "calories": 26,
       "protein_g": 0,
       "carbs_g": 4.8,
@@ -11714,7 +11682,7 @@
       "protein_g": 0,
       "carbs_g": 22,
       "fat_g": 0,
-      "sodium_mg": null,
+      "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
       "note": null,
       "image_url": null
@@ -11970,7 +11938,7 @@
       "protein_g": 0,
       "carbs_g": 17,
       "fat_g": 0,
-      "sodium_mg": null,
+      "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
       "note": null,
       "image_url": null
@@ -11986,7 +11954,7 @@
       "protein_g": 0,
       "carbs_g": 38,
       "fat_g": 0,
-      "sodium_mg": null,
+      "sodium_mg": 0,
       "protein_per_100_kcal": 0.0,
       "note": null,
       "image_url": "https://d3sn2rlrwxy0ce.cloudfront.net/site_Suco_Uva.png?mtime=20260512091854&focal=none"
@@ -12043,7 +12011,7 @@
       "id": "subway-vinagre",
       "chain": "subway",
       "name": "Vinagre",
-      "category": "molho",
+      "category": "ingrediente",
       "section": "Condimentos e Extras",
       "serving": "3,5 g",
       "calories": 1,
@@ -12061,7 +12029,7 @@
       "name": "Café Curto",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (6 2/3 da porção)",
+      "serving": "200 ml",
       "calories": 0,
       "protein_g": 0,
       "carbs_g": 0.3,
@@ -12077,7 +12045,7 @@
       "name": "Café Longo",
       "category": "bebida",
       "section": "Café da Manhã",
-      "serving": "200 ml (1 1/9 da porção)",
+      "serving": "200 ml",
       "calories": 0,
       "protein_g": 0,
       "carbs_g": 0.1,
@@ -12154,7 +12122,7 @@
     {
       "id": "burger-king-h20h-limao",
       "chain": "burger-king",
-      "name": "H20H!® Limão",
+      "name": "H2OH!® Limão",
       "category": "bebida",
       "section": "Bebidas",
       "serving": "200 ml",
@@ -12171,7 +12139,7 @@
       "id": "subway-mix-de-pimentas",
       "chain": "subway",
       "name": "Mix de Pimentas",
-      "category": "molho",
+      "category": "ingrediente",
       "section": "Condimentos e Extras",
       "serving": "0,14 g",
       "calories": 0,
@@ -12187,7 +12155,7 @@
       "id": "subway-oregano",
       "chain": "subway",
       "name": "Orégano",
-      "category": "molho",
+      "category": "ingrediente",
       "section": "Condimentos e Extras",
       "serving": "0,14 g",
       "calories": 0,
@@ -12219,7 +12187,7 @@
       "id": "subway-sal",
       "chain": "subway",
       "name": "Sal",
-      "category": "molho",
+      "category": "ingrediente",
       "section": "Condimentos e Extras",
       "serving": "0,8 g",
       "calories": 0,
