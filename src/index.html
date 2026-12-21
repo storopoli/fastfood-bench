@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>fastfood-bench · Proteína por caloria (SP)</title>
+  <title>fastfood-bench: proteína por caloria (SP)</title>
   <meta name="description" content="Ranking de proteína por 100 kcal no McDonald's, Habib's, Burger King, Bob's, Subway e Giraffas em São Paulo com dados oficiais em JSON.">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#0B6E4F">
+  <meta name="theme-color" content="#F1F3EE">
   <script>
     (function () {
       try {
@@ -16,26 +16,29 @@
           : (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
         document.documentElement.dataset.theme = theme;
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute("content", theme === "dark" ? "#0F1311" : "#0B6E4F");
+        if (meta) meta.setAttribute("content", theme === "dark" ? "#0E1322" : "#F1F3EE");
       } catch (_) {
         document.documentElement.dataset.theme = "light";
       }
     })();
   </script>
   <meta property="og:type" content="website">
-  <meta property="og:title" content="fastfood-bench · Proteína por caloria (SP)">
+  <meta property="og:title" content="fastfood-bench: proteína por caloria (SP)">
   <meta property="og:description" content="Ranking de gramas de proteína por 100 kcal nas redes de fast food em São Paulo com dados oficiais em JSON.">
   <link rel="icon" href="./favicon.ico" sizes="any">
   <link rel="icon" href="./favicon-32x32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="./favicon-192x192.png" type="image/png" sizes="192x192">
   <link rel="apple-touch-icon" href="./apple-touch-icon.png" sizes="180x180">
+  <link rel="preload" href="./fonts/archivo-latin-wdth.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#ranking">Pular para o ranking</a>
+
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="#topo" aria-label="fastfood-bench início">
-        <img src="./icon.png" alt="" width="30" height="30">
+        <img src="./icon.png" alt="" width="28" height="28">
         <span>fastfood-bench</span>
       </a>
       <nav class="nav" aria-label="Seções">
@@ -72,146 +75,159 @@
             <span class="spotlight-rank" id="hero-rank">Nº 1</span>
             <div class="spotlight-chain" id="hero-chain"></div>
           </div>
-          <div class="spotlight-body">
+          <div class="spotlight-item">
             <button type="button" class="spotlight-thumb" id="hero-thumb" aria-label="Ampliar foto" hidden>
-              <img id="hero-thumb-img" src="" alt="" width="56" height="56" decoding="async" referrerpolicy="no-referrer">
+              <img id="hero-thumb-img" src="" alt="" width="52" height="52" decoding="async" referrerpolicy="no-referrer">
             </button>
-            <div class="spotlight-info">
-              <div class="spotlight-main">
-                <h2 class="spotlight-name" id="hero-name">-</h2>
-                <div class="spotlight-stat">
-                  <strong id="hero-ratio">-</strong>
-                  <span>g / 100 kcal</span>
-                </div>
-              </div>
-              <div class="spotlight-bar-wrap" aria-hidden="true">
-                <div class="spotlight-bar" id="hero-bar"></div>
-              </div>
-              <p class="spotlight-meta" id="hero-meta"></p>
+            <h2 class="spotlight-name" id="hero-name">-</h2>
+          </div>
+          <div class="spotlight-figure">
+            <strong class="spotlight-ratio" id="hero-ratio">-</strong>
+            <span class="spotlight-unit">g de proteína a cada 100&nbsp;kcal</span>
+          </div>
+          <div class="spotlight-share">
+            <div class="spotlight-bar-wrap" aria-hidden="true">
+              <div class="spotlight-bar" id="hero-bar"></div>
             </div>
+            <p class="spotlight-share-text" id="hero-share"></p>
           </div>
+          <div class="spotlight-meta" id="hero-meta"></div>
         </aside>
-      </div>
-    </section>
-
-    <section class="chains-section" id="redes" aria-labelledby="chains-title">
-      <div class="wrap">
-        <div class="section-head">
-          <h2 id="chains-title">Redes</h2>
-          <div class="chain-bulk-actions">
-            <button type="button" class="chip-btn" id="btn-select-all">Todas</button>
-            <button type="button" class="chip-btn" id="btn-clear-chains">Nenhuma</button>
-          </div>
-        </div>
-
-        <div class="chain-grid" id="chain-grid" role="group" aria-label="Selecionar redes de fast food"></div>
-
-        <div class="blocked-banner" id="blocked-banner" hidden>
-          <span id="blocked-banner-text"></span>
-          <a href="#fontes">fontes</a>.
-        </div>
       </div>
     </section>
 
     <section class="board-section" id="ranking" aria-labelledby="ranking-title">
       <div class="wrap">
-        <div class="section-head board-head">
+        <div class="board-head">
           <div class="board-head-title">
             <h2 id="ranking-title">Ranking</h2>
             <p class="section-sub" id="results-summary" aria-live="polite">Carregando…</p>
           </div>
-          <button
-            type="button"
-            class="mode-switch"
-            role="switch"
-            data-toggle="bunlessEstimate"
-            aria-checked="false"
-            title="Estima os sanduíches sem o pão"
-          >
-            <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
-            <span>Sem pão</span>
-            <span class="est-tag">est.</span>
-          </button>
+          <div class="board-actions">
+            <button type="button" class="filters-toggle" id="filters-toggle" aria-expanded="false" aria-controls="filters-panel">
+              <span>Filtros</span>
+              <span class="filters-count" id="filters-count" hidden></span>
+              <svg class="filters-chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9l6 6 6-6"></path>
+              </svg>
+            </button>
+            <button
+              type="button"
+              class="mode-switch"
+              role="switch"
+              data-toggle="bunlessEstimate"
+              aria-checked="false"
+              title="Estima os sanduíches sem o pão"
+            >
+              <span class="switch-track" aria-hidden="true"><span class="switch-thumb"></span></span>
+              <span>Sem pão</span>
+              <span class="est-tag">est.</span>
+            </button>
+          </div>
         </div>
 
-        <div class="controls-panel">
-          <div class="control-row">
-            <div class="filter-group" role="group" aria-label="Categorias incluídas">
-              <button type="button" class="toggle-chip" data-toggle="includeMains" aria-pressed="true">
-                Sanduíches e pratos <span class="count-pill" data-cat-count="principal">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeSides" aria-pressed="true">
-                Acompanhamentos <span class="count-pill" data-cat-count="acompanhamento">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeDrinks" aria-pressed="false">
-                + Bebidas <span class="count-pill" data-cat-count="bebida">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeSauces" aria-pressed="false">
-                + Molhos <span class="count-pill" data-cat-count="molho">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeDesserts" aria-pressed="false">
-                + Sobremesas e shakes <span class="count-pill" data-cat-count="sobremesa">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
-                + Adicionais e ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
-              </button>
-              <button type="button" class="toggle-chip" data-toggle="includeTinyItems" aria-pressed="false">
-                + Itens com menos de 50 kcal <span class="count-pill" data-cat-count="tiny">0</span>
-              </button>
+        <div class="board-grid">
+          <aside class="filters" aria-label="Filtros do ranking">
+            <div class="chains-block" id="redes">
+              <div class="filters-head">
+                <h3 id="chains-title">Redes</h3>
+                <div class="chain-bulk-actions">
+                  <button type="button" class="text-btn" id="btn-select-all">Todas</button>
+                  <button type="button" class="text-btn" id="btn-clear-chains">Nenhuma</button>
+                </div>
+              </div>
+
+              <div class="chain-grid" id="chain-grid" role="group" aria-labelledby="chains-title"></div>
+
+              <div class="blocked-banner" id="blocked-banner" hidden>
+                <span id="blocked-banner-text"></span>
+                <a href="#fontes">fontes</a>.
+              </div>
+            </div>
+
+            <div class="filters-panel" id="filters-panel">
+              <div class="filters-block">
+                <h3 id="cats-title">Categorias</h3>
+                <div class="filter-group" role="group" aria-labelledby="cats-title">
+                  <button type="button" class="toggle-chip" data-toggle="includeMains" aria-pressed="true">
+                    Sanduíches e pratos <span class="count-pill" data-cat-count="principal">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeSides" aria-pressed="true">
+                    Acompanhamentos <span class="count-pill" data-cat-count="acompanhamento">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeDrinks" aria-pressed="false">
+                    + Bebidas <span class="count-pill" data-cat-count="bebida">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeSauces" aria-pressed="false">
+                    + Molhos <span class="count-pill" data-cat-count="molho">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeDesserts" aria-pressed="false">
+                    + Sobremesas e shakes <span class="count-pill" data-cat-count="sobremesa">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeIngredients" aria-pressed="false">
+                    + Adicionais e ingredientes <span class="count-pill" data-cat-count="ingrediente">0</span>
+                  </button>
+                  <button type="button" class="toggle-chip" data-toggle="includeTinyItems" aria-pressed="false">
+                    + Itens com menos de 50 kcal <span class="count-pill" data-cat-count="tiny">0</span>
+                  </button>
+                </div>
+              </div>
+
+              <div class="filters-block control-inputs">
+                <label class="field search-field">
+                  <span class="control-label">Buscar</span>
+                  <input type="search" id="search-input" placeholder="frango, whopper, kibe, tilápia..." autocomplete="off">
+                </label>
+
+                <label class="field">
+                  <span class="control-label">Ordenar por</span>
+                  <select id="sort-select"></select>
+                </label>
+
+                <label class="field">
+                  <span class="control-label">Proteína mínima</span>
+                  <select id="min-protein-select"></select>
+                </label>
+
+                <button type="button" class="text-btn reset-btn" id="btn-reset-filters">Limpar filtros</button>
+              </div>
+            </div>
+          </aside>
+
+          <div class="board-main">
+            <div class="bunless-banner" id="bunless-banner" hidden>
+              <strong>Estimativa sem pão.</strong>
+              Nos hambúrgueres, tiramos um pão padrão de 50 g (145 kcal e 4,8 g de proteína, pela TBCA). No Subway, tiramos o pão oficial da rede. O Bob's informa valores por 100 g, então primeiro calculamos o sanduíche inteiro.
+            </div>
+
+            <div id="empty-state" class="empty-state" hidden>
+              <h3 id="empty-title">Nenhum item</h3>
+              <p id="empty-desc">Ajuste as redes ou os filtros acima.</p>
+              <button type="button" class="btn btn-sm" id="btn-empty-recover">Restaurar padrão</button>
+            </div>
+
+            <div class="table-wrap" id="table-wrap">
+              <table class="rank-table" aria-label="Ranking de itens por proteína por 100 kcal">
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-rank">#</th>
+                    <th scope="col" class="col-chain">Rede</th>
+                    <th scope="col" class="col-item">Item</th>
+                    <th scope="col" class="col-serving">Porção</th>
+                    <th scope="col" class="col-num">Calorias</th>
+                    <th scope="col" class="col-num">Proteína</th>
+                    <th scope="col" class="col-ratio">Proteína / 100 kcal</th>
+                  </tr>
+                </thead>
+                <tbody id="rank-tbody"></tbody>
+              </table>
+            </div>
+
+            <div class="more-row" id="more-row" hidden>
+              <button type="button" class="btn btn-line btn-sm" id="btn-more">Mostrar mais</button>
+              <button type="button" class="text-btn" id="btn-show-all">Mostrar todos</button>
             </div>
           </div>
-
-          <div class="control-row control-inputs">
-            <label class="field search-field">
-              <span class="control-label">Buscar</span>
-              <input type="search" id="search-input" placeholder="frango, whopper, kibe, tilápia..." autocomplete="off">
-            </label>
-
-            <label class="field">
-              <span class="control-label">Ordenar</span>
-              <select id="sort-select"></select>
-            </label>
-
-            <label class="field">
-              <span class="control-label">Proteína</span>
-              <select id="min-protein-select"></select>
-            </label>
-
-            <button type="button" class="chip-btn reset-btn" id="btn-reset-filters">Limpar filtros</button>
-          </div>
-        </div>
-
-        <div class="bunless-banner" id="bunless-banner" hidden>
-          <strong>Estimativa sem pão.</strong>
-          Nos hambúrgueres, tiramos um pão padrão de 50 g (145 kcal e 4,8 g de proteína, pela TBCA). No Subway, tiramos o pão oficial da rede. O Bob's informa valores por 100 g, então primeiro calculamos o sanduíche inteiro.
-        </div>
-
-        <div id="empty-state" class="empty-state" hidden>
-          <h3 id="empty-title">Nenhum item</h3>
-          <p id="empty-desc">Ajuste as redes ou os filtros acima.</p>
-          <button type="button" class="btn btn-sm" id="btn-empty-recover">Restaurar padrão</button>
-        </div>
-
-        <div class="table-wrap" id="table-wrap">
-          <table class="rank-table" aria-label="Ranking de itens por proteína por 100 kcal">
-            <thead>
-              <tr>
-                <th scope="col" class="col-rank">#</th>
-                <th scope="col" class="col-chain">Rede</th>
-                <th scope="col" class="col-item">Item</th>
-                <th scope="col" class="col-serving">Porção</th>
-                <th scope="col" class="col-num">Calorias</th>
-                <th scope="col" class="col-num">Proteína</th>
-                <th scope="col" class="col-ratio">Proteína / 100 kcal</th>
-              </tr>
-            </thead>
-            <tbody id="rank-tbody"></tbody>
-          </table>
-        </div>
-
-        <div class="more-row" id="more-row" hidden>
-          <button type="button" class="btn btn-line btn-sm" id="btn-more">Mostrar mais</button>
-          <button type="button" class="chip-btn" id="btn-show-all">Mostrar todos</button>
         </div>
       </div>
     </section>
@@ -223,7 +239,7 @@
           <div class="api-actions">
             <a class="btn btn-sm" href="./data/menu.json" download="fastfood-bench-menu.json">Baixar menu.json</a>
             <a class="btn btn-line btn-sm" href="./data/menu.json" target="_blank" rel="noopener">Abrir</a>
-            <button type="button" class="chip-btn" id="btn-copy-curl">Copiar curl</button>
+            <button type="button" class="text-btn" id="btn-copy-curl">Copiar curl</button>
           </div>
         </div>
         <pre class="code-box"><code id="curl-snippet">curl -s https://protein.storopoli.com/data/menu.json | jq '.items[:5]'</code></pre>
@@ -232,7 +248,7 @@
 
     <section class="sources-section" id="fontes" aria-labelledby="fontes-title">
       <div class="wrap">
-        <div class="section-head">
+        <div class="sources-head">
           <h2 id="fontes-title">Fontes</h2>
           <p class="section-sub">
             Conta: <code>(proteína ÷ kcal) × 100</code>, com valores das tabelas nutricionais oficiais de cada rede no Brasil, na porção que a rede informa.
@@ -246,9 +262,7 @@
   <footer class="footer">
     <div class="wrap footer-inner">
       <span>fastfood-bench</span>
-      <span aria-hidden="true">·</span>
       <a href="https://github.com/storopoli/fastfood-bench" target="_blank" rel="noopener">GitHub</a>
-      <span aria-hidden="true">·</span>
       <span class="footer-fine">Sem vínculo com as redes</span>
     </div>
   </footer>

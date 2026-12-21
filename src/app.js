@@ -44,6 +44,10 @@ const els = {
   heroMeta: document.getElementById("hero-meta"),
   heroRatio: document.getElementById("hero-ratio"),
   heroBar: document.getElementById("hero-bar"),
+  heroShare: document.getElementById("hero-share"),
+  filtersToggle: document.getElementById("filters-toggle"),
+  filtersPanel: document.getElementById("filters-panel"),
+  filtersCount: document.getElementById("filters-count"),
   chainGrid: document.getElementById("chain-grid"),
   blockedBanner: document.getElementById("blocked-banner"),
   blockedBannerText: document.getElementById("blocked-banner-text"),
@@ -138,7 +142,7 @@ function applyTheme(theme, persist = false) {
   document.documentElement.dataset.theme = theme;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute("content", theme === "dark" ? "#0F1311" : "#0B6E4F");
+    meta.setAttribute("content", theme === "dark" ? "#0E1322" : "#F1F3EE");
   }
   if (els.themeToggle) {
     // The label names the action, so no aria-pressed: "pressed" plus a label that
@@ -214,20 +218,36 @@ function saveState() {
   }
 }
 
+function chainMonogram(chainId) {
+  return CHAIN_MONOGRAMS[chainId] ?? String(chainId).slice(0, 2).toUpperCase();
+}
+
+// Four of the six brand colours are near-identical reds, so every chain mark
+// carries its monogram and name; colour is only a secondary cue.
+function renderChainMono(chainId) {
+  const c = chainMap[chainId];
+  const color = c?.color ?? "#2C3EC9";
+  return `<span class="chain-mono" style="--chain-color:${escapeHtml(color)}" aria-hidden="true">${escapeHtml(chainMonogram(chainId))}</span>`;
+}
+
 function renderChainBadge(chainId) {
   const c = chainMap[chainId];
   if (!c) return escapeHtml(chainId);
-  return `<span class="chain-badge" style="--chain-color:${escapeHtml(c.color)}"><span class="chain-badge-dot"></span>${escapeHtml(c.name)}</span>`;
+  return `<span class="chain-badge">${renderChainMono(chainId)}<span class="chain-badge-name">${escapeHtml(c.name)}</span></span>`;
+}
+
+function lightboxCaption(item, chainName) {
+  const est = item.is_bunless_estimate ? "~" : "";
+  return `${chainName}, ${item.serving}: ${est}${formatKcal(item.calories)} kcal e ${est}${formatGrams(item.protein_g)} de proteína`;
 }
 
 function renderItemThumb(item) {
   const c = chainMap[item.chain];
-  const color = c?.color ?? "#0B6E4F";
+  const color = c?.color ?? "#2C3EC9";
   const chainName = c?.name ?? item.chain;
-  const mono = CHAIN_MONOGRAMS[item.chain] ?? item.chain.slice(0, 2).toUpperCase();
+  const mono = chainMonogram(item.chain);
   if (item.image_url) {
-    const estPrefix = item.is_bunless_estimate ? "~" : "";
-    const sub = `${chainName} · ${item.serving} · ${estPrefix}${formatKcal(item.calories)} kcal · ${estPrefix}${formatGrams(item.protein_g)} prot`;
+    const sub = lightboxCaption(item, chainName);
     return `
       <button
         type="button"
@@ -327,8 +347,9 @@ function renderChains() {
     .map((c) => {
       const isSelected = selected.has(c.id);
       const isBlocked = c.item_count === 0;
-      const metaText = isBlocked
-        ? "Sem dados"
+      const metaText = isBlocked ? "Sem dados" : String(c.item_count);
+      const metaLabel = isBlocked
+        ? "sem dados"
         : `${c.item_count} ${c.item_count === 1 ? "item" : "itens"}`;
 
       return `
@@ -337,14 +358,11 @@ function renderChains() {
           class="chain-card ${isBlocked ? "is-blocked" : ""}"
           data-chain-id="${escapeHtml(c.id)}"
           aria-pressed="${isSelected ? "true" : "false"}"
-          style="--chain-color:${escapeHtml(c.color)}"
+          aria-label="${escapeHtml(`${c.name}, ${metaLabel}`)}"
         >
-          <span class="chain-card-top">
-            <span class="chain-dot" aria-hidden="true"></span>
-            <span class="chain-check" aria-hidden="true">${isSelected ? "✓" : ""}</span>
-          </span>
+          ${renderChainMono(c.id)}
           <span class="chain-card-name">${escapeHtml(c.name)}</span>
-          <span class="chain-card-meta">${escapeHtml(metaText)}</span>
+          <span class="chain-card-meta" aria-hidden="true">${escapeHtml(metaText)}</span>
         </button>
       `;
     })
@@ -395,6 +413,33 @@ function updateCategoryCounts() {
   });
 }
 
+// Counts the panel filters that differ from the defaults, so the collapsed
+// mobile toggle still says that something is narrowing the list.
+function updateFiltersCount() {
+  if (!els.filtersCount) return;
+  const defaults = createDefaultState(dataset.chains);
+  let changed = 0;
+  if (state.search.trim()) changed += 1;
+  if (state.sortBy !== defaults.sortBy) changed += 1;
+  if (state.minProtein !== defaults.minProtein) changed += 1;
+  els.filtersPanel?.querySelectorAll("[data-toggle]").forEach((btn) => {
+    const key = btn.dataset.toggle;
+    if (Boolean(state[key]) !== Boolean(defaults[key])) changed += 1;
+  });
+  els.filtersCount.textContent = String(changed);
+  els.filtersCount.hidden = changed === 0;
+  els.filtersToggle.setAttribute(
+    "aria-label",
+    changed === 0 ? "Filtros" : `Filtros, ${changed} ${changed === 1 ? "alterado" : "alterados"}`
+  );
+}
+
+function renderSpotlightMeta(rows) {
+  return `<dl class="label-rows">${rows
+    .map(([k, v]) => `<div class="label-row"><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd></div>`)
+    .join("")}</dl>`;
+}
+
 function renderSpotlight(ranked) {
   // The spotlight always shows the best ratio, whatever sort order the table uses.
   const byRatio = ranked
@@ -408,6 +453,7 @@ function renderSpotlight(ranked) {
     els.heroThumbImg.removeAttribute("src");
     els.heroName.textContent = "Selecione uma rede";
     els.heroMeta.textContent = "";
+    els.heroShare.textContent = "";
     els.heroRatio.textContent = "-";
     els.heroBar.style.width = "0%";
     return;
@@ -418,7 +464,7 @@ function renderSpotlight(ranked) {
   const barPct = top.protein_cal_share;
 
   els.heroRank.textContent = top.is_bunless_estimate
-    ? `Nº 1 de ${ranked.length} · sem pão (est.)`
+    ? `Nº 1 de ${ranked.length}, sem pão (est.)`
     : `Nº 1 de ${ranked.length}`;
   els.heroChain.innerHTML = renderChainBadge(top.chain);
   const estPrefix = top.is_bunless_estimate ? "~" : "";
@@ -427,7 +473,7 @@ function renderSpotlight(ranked) {
     els.heroThumbImg.src = top.image_url;
     els.heroThumb.dataset.lightboxSrc = top.image_url;
     els.heroThumb.dataset.lightboxTitle = top.name;
-    els.heroThumb.dataset.lightboxSub = `${heroChainName} · ${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} prot`;
+    els.heroThumb.dataset.lightboxSub = lightboxCaption(top, heroChainName);
     els.heroThumb.setAttribute("aria-label", `Ampliar foto de ${top.name}`);
     els.heroThumb.hidden = false;
   } else {
@@ -438,7 +484,12 @@ function renderSpotlight(ranked) {
   els.heroName.textContent = top.name;
   els.heroRatio.textContent = `${estPrefix}${formatRatio(top.protein_per_100_kcal)}`;
   els.heroBar.style.width = `${barPct}%`;
-  els.heroMeta.textContent = `${top.serving} · ${estPrefix}${formatKcal(top.calories)} kcal · ${estPrefix}${formatGrams(top.protein_g)} de proteína · ${top.protein_cal_share}% das calorias vêm da proteína`;
+  els.heroShare.textContent = `${top.protein_cal_share}% das calorias vêm da proteína`;
+  els.heroMeta.innerHTML = renderSpotlightMeta([
+    ["Porção", top.serving],
+    ["Valor energético", `${estPrefix}${formatKcal(top.calories)} kcal`],
+    ["Proteínas", `${estPrefix}${formatGrams(top.protein_g)}`],
+  ]);
 }
 
 function renderTable(ranked) {
@@ -450,7 +501,7 @@ function renderTable(ranked) {
     ranked.length > 0
       ? `${Math.min(visibleLimit, ranked.length)} de ${ranked.length} ${
           ranked.length === 1 ? "item" : "itens"
-        } · ${activeChainsWithData} ${activeChainsWithData === 1 ? "rede" : "redes"}`
+        } em ${activeChainsWithData} ${activeChainsWithData === 1 ? "rede" : "redes"}`
       : "0 itens";
 
   if (ranked.length === 0) {
@@ -504,7 +555,7 @@ function renderTable(ranked) {
 
       return `
         <tr class="${isTop ? "is-top-rank" : ""}">
-          <td class="col-rank">#${rank}</td>
+          <td class="col-rank">${rank}</td>
           <td class="col-chain">${renderChainBadge(item.chain)}</td>
           <td class="col-item">
             <div class="item-row">
@@ -512,26 +563,32 @@ function renderTable(ranked) {
               <div class="item-text">
                 <div class="item-title">${escapeHtml(item.name)}</div>
                 <div class="item-sub">
+                  <span class="item-chain-inline">${renderChainBadge(item.chain)}</span>
                   ${isEst ? `<span class="est-badge" title="${escapeHtml(estTitle)}">Sem pão (est.)</span>` : ""}
                   <span class="item-tag">${escapeHtml(catLabel)}</span>
-                  ${showSection ? `<span>${escapeHtml(item.section)}</span>` : ""}
+                  ${showSection ? `<span class="item-section">${escapeHtml(item.section)}</span>` : ""}
                   ${
                     shortNote
-                      ? `<span class="item-note" title="${escapeHtml(item.note)}">· ${escapeHtml(shortNote)}</span>`
+                      ? `<span class="item-note" title="${escapeHtml(item.note)}">${escapeHtml(shortNote)}</span>`
                       : ""
                   }
+                </div>
+                <div class="item-facts">
+                  <span>${escapeHtml(item.serving)}</span>
+                  <span class="${isEst ? "is-est" : ""}">${estPrefix}${formatKcal(item.calories)} kcal</span>
+                  <span class="${isEst ? "is-est" : ""}">${estPrefix}${formatGrams(item.protein_g)} de proteína</span>
                 </div>
               </div>
             </div>
           </td>
           <td class="col-serving">${escapeHtml(item.serving)}</td>
-          <td class="col-num col-cal" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatKcal(item.calories)} kcal</td>
-          <td class="col-num col-prot val-strong" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatGrams(item.protein_g)}</td>
-          <td class="col-ratio" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>
+          <td class="col-num col-cal ${isEst ? "is-est" : ""}" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatKcal(item.calories)} kcal</td>
+          <td class="col-num col-prot val-strong ${isEst ? "is-est" : ""}" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>${estPrefix}${formatGrams(item.protein_g)}</td>
+          <td class="col-ratio ${isEst ? "is-est" : ""}" ${isEst ? `title="${escapeHtml(estTitle)}"` : ""}>
             <div class="ratio-cell">
               <div>
-                <span class="ratio-val">${ratio !== null ? `${estPrefix}${formatRatio(ratio)} g` : "-"}</span>
-                ${ratio !== null ? `<span class="ratio-unit">/ 100 kcal</span>` : ""}
+                <span class="ratio-val">${ratio !== null ? `${estPrefix}${formatRatio(ratio)}` : "-"}</span>
+                ${ratio !== null ? `<span class="ratio-unit">g / 100 kcal</span>` : ""}
               </div>
               <div class="ratio-bar-track" aria-hidden="true">
                 <div class="ratio-bar-fill" style="width:${fillPct}%"></div>
@@ -572,14 +629,12 @@ function renderSourcesAndApi() {
         : "";
       return `
         <article class="source-card">
-          <div class="source-card-head">
-            ${renderChainBadge(c.id)}
-            <span class="source-count">${c.item_count} itens</span>
-          </div>
-          <div class="source-meta-line">
-            <span title="${escapeHtml(c.source_date ?? "")}">${escapeHtml(dateShort)}</span>
-            <a href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener">${escapeHtml(hostLabel)}</a>
-          </div>
+          <h3 class="source-name">${renderChainBadge(c.id)}</h3>
+          <dl class="source-facts">
+            <div><dt>Itens</dt><dd>${c.item_count}</dd></div>
+            <div><dt>Tabela de</dt><dd title="${escapeHtml(c.source_date ?? "")}">${escapeHtml(dateShort)}</dd></div>
+          </dl>
+          <a class="source-link" href="${escapeHtml(c.source_url)}" target="_blank" rel="noopener">${escapeHtml(hostLabel)}</a>
           ${detailsHtml}
         </article>
       `;
@@ -592,6 +647,7 @@ function update() {
   renderChains();
   updateCategoryCounts();
   syncControlsFromState();
+  updateFiltersCount();
   if (els.bunlessBanner) {
     els.bunlessBanner.hidden = !state.bunlessEstimate;
   }
@@ -659,6 +715,14 @@ function bindEvents() {
       trapLightboxFocus(e);
     }
   });
+
+  if (els.filtersToggle && els.filtersPanel) {
+    els.filtersToggle.addEventListener("click", () => {
+      const open = els.filtersToggle.getAttribute("aria-expanded") !== "true";
+      els.filtersToggle.setAttribute("aria-expanded", String(open));
+      els.filtersPanel.dataset.open = String(open);
+    });
+  }
 
   els.chainGrid.addEventListener("click", (e) => {
     const btn = e.target.closest(".chain-card[data-chain-id]");
